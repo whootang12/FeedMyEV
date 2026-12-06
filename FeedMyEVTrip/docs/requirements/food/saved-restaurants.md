@@ -4,7 +4,7 @@ Status: Partial
 
 Code: `FeedMyEVTrip/Models/SavedRestaurantChain.swift`, `FeedMyEVTrip/Models/SavedRestaurantLocation.swift`, `FeedMyEVTrip/Features/Search/FoodDetailsView.swift`, `FeedMyEVTrip/Features/Search/NearbyFoodOrdering.swift`, `FeedMyEVTrip/Features/Saved/SavedStopsView.swift`, `FeedMyEVTrip/Features/Saved/SavedRestaurantLocationDetailsView.swift`
 
-Food details can save a restaurant chain and a specific location. A location has one note. The Saved tab lists both. Nearby food puts saved chains first. Cuisines and an explicit chain search are still planned.
+Food details can save a restaurant chain and a specific location. A location has one note. The Saved tab lists both. Nearby food puts saved chains first. Route searches rank stops by saved places and chains. Cuisines and a chain-search field are still planned.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ After the walking-radius filter in [nearby food](nearby-food.md), places that ma
 
 ### R7. Later search
 
-The stored chain name can be used later to search for that chain. This release does not add that search. Cuisine preferences remain in [personalized food](personalized-food.md).
+Route searches look for saved chains by name along the stop window, as specified in [Food-aware recommendations](food-aware-recommendations.md). There is no field for typing a chain to search for. Cuisine preferences remain in [personalized food](personalized-food.md).
 
 ## Test cases
 

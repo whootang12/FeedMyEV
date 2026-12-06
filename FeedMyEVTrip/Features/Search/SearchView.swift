@@ -168,17 +168,32 @@ struct SearchView: View {
                 Marker("Destination: \(results.destinationName)", systemImage: "flag.checkered", coordinate: results.destinationCoordinate).tint(.red)
             }
             ForEach(chargers) { charger in
-                Annotation(charger.name, coordinate: charger.coordinate) {
-                    Button { select(charger) } label: {
-                        Image(systemName: isSaved(charger) ? "bookmark.circle.fill" : "bolt.circle.fill")
-                            .font(selectedCharger?.id == charger.id ? .largeTitle : .title)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, isSaved(charger) ? .purple : .green)
-                            .padding(4)
-                            .background(.black.opacity(0.7), in: Circle())
+                if let food = routeStop(for: charger)?.bestFood {
+                    Annotation(food.name, coordinate: charger.coordinate) {
+                        Button { openResult(charger) } label: {
+                            Image(systemName: food.match == .preferredType ? "fork.knife.circle.fill" : "star.circle.fill")
+                                .font(selectedCharger?.id == charger.id ? .largeTitle : .title)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, food.match == .preferredType ? .orange : .yellow)
+                                .padding(4)
+                                .background(.black.opacity(0.7), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Select \(food.name), near \(charger.name)")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Select \(isSaved(charger) ? "saved charger " : "")\(charger.name)")
+                } else {
+                    Annotation(charger.name, coordinate: charger.coordinate) {
+                        Button { select(charger) } label: {
+                            Image(systemName: isSaved(charger) ? "bookmark.circle.fill" : "bolt.circle.fill")
+                                .font(selectedCharger?.id == charger.id ? .largeTitle : .title)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, isSaved(charger) ? .purple : .green)
+                                .padding(4)
+                                .background(.black.opacity(0.7), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Select \(isSaved(charger) ? "saved charger " : "")\(charger.name)")
+                    }
                 }
             }
             if isShowingStopArea {
@@ -253,7 +268,7 @@ struct SearchView: View {
                             Spacer()
                             drawerCloseButton("Close nearby chargers", action: closeNearbyResults)
                         } else if !isEditingSearch, routeResults != nil {
-                            Text("Route").font(.title3.bold())
+                            Text("Places to Eat").font(.title3.bold())
                             Spacer()
                             drawerCloseButton("Close results", action: closeResults)
                         } else if selectedDestinationPlace != nil {
@@ -295,7 +310,7 @@ struct SearchView: View {
 
                     if selectedCharger != nil {
                         ScrollView {
-                            if let stop = routeResults?.stops.first(where: { $0.id == selectedCharger?.id }) {
+                            if let selectedCharger, let stop = routeStop(for: selectedCharger) {
                                 Text(stop.summary).font(.caption).padding(.horizontal)
                             }
                             StopResultPanel(
@@ -358,7 +373,7 @@ struct SearchView: View {
                 case .results:
                     if includesStopWindow {
                         DisclosureGroup(isExpanded: $isResultsStopWindowExpanded) {
-                            Text("Results prioritize chargers within the selected stop window and detour limit.")
+                            Text("Places you’ve saved come first, then your saved chains, then other food you like. Each is within your walking limit of a charger that fits the stop window and detour limit.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .padding(.top, 8)
@@ -376,18 +391,28 @@ struct SearchView: View {
 
                     if isSearching { ProgressView("Finding chargers…") }
                     if let message { Text(message).font(.subheadline).foregroundStyle(.secondary) }
-                    ForEach(chargers) { charger in
-                        let stop = routeResults?.stops.first(where: { $0.id == charger.id })
-                        ChargingResultCard(
-                            name: charger.name,
-                            address: charger.address,
-                            arrival: stop.map { "\(Int($0.arrivalMinutes.rounded())) min ahead" } ?? "Nearby",
-                            detour: stop.map { "+\(Int($0.detourMinutes.rounded(.up))) min detour" } ?? "In this area",
-                            foodSummary: "Select to find restaurants within your walking preference",
-                            connectorSummary: charger.metadataSummary ?? "Charging details unavailable",
-                            isSaved: isSaved(charger),
-                            action: { select(charger) }
-                        )
+                    if let routeResults {
+                        ForEach(routeResults.stops) { stop in
+                            RouteStopCard(
+                                stop: stop,
+                                isSavedCharger: isSaved(stop.charger),
+                                maximumWalkingMinutes: maximumWalkingMinutes,
+                                action: { openResult(stop.charger) }
+                            )
+                        }
+                    } else {
+                        ForEach(chargers) { charger in
+                            ChargingResultCard(
+                                name: charger.name,
+                                address: charger.address,
+                                arrival: "Nearby",
+                                detour: "In this area",
+                                foodSummary: "Select to find restaurants within your walking preference",
+                                connectorSummary: charger.metadataSummary ?? "Charging details unavailable",
+                                isSaved: isSaved(charger),
+                                action: { select(charger) }
+                            )
+                        }
                     }
                     if let notice = routeResults?.notice {
                         Text(notice).font(.caption).foregroundStyle(.secondary)
@@ -623,8 +648,8 @@ struct SearchView: View {
         showsSearchHere = false
         suppressesNextCameraPrompt = true
         message = results.stops.isEmpty
-            ? "No matching stops found. Try a wider window or a larger detour allowance."
-            : "Select a stop to check nearby food and save it."
+            ? "No food you like is near a charger in this window. Try a wider window, a larger detour, or a longer walk."
+            : nil
         let rect = results.route.polyline.boundingMapRect
         cameraPosition = .rect(rect.insetBy(dx: -rect.width * 0.12, dy: -rect.height * 0.12))
     }
@@ -822,8 +847,14 @@ struct SearchView: View {
         isSearching = false
         foodSearchTask?.cancel()
         searchService.cancelActiveSearch()
+        // Route results already found this stop's food, best match first.
+        if let stop = routeStop(for: charger), !stop.food.isEmpty {
+            nearbyFood = stop.food.map(\.mapItem)
+            isLoadingFood = false
+            return
+        }
         foodSearchTask = Task {
-            let maximumWalkingDistance = CLLocationDistance(maximumWalkingMinutes * 80)
+            let maximumWalkingDistance = CLLocationDistance(maximumWalkingMinutes) * FoodPreferenceKeys.walkingMetersPerMinute
 
             do {
                 let places = try await searchService.searchFood(
@@ -857,10 +888,23 @@ struct SearchView: View {
         }
     }
 
+    private func routeStop(for charger: ChargerResult) -> RouteStop? {
+        routeResults?.stops.first { $0.id == charger.id }
+    }
+
+    /// Opens a result. A route stop opens its best restaurant, over the stop's
+    /// details, so closing the restaurant shows the charger and other food there.
+    private func openResult(_ charger: ChargerResult) {
+        select(charger)
+        if let food = routeStop(for: charger)?.bestFood {
+            selectFoodDetails(food.mapItem)
+        }
+    }
+
     private func walkingEstimate(from charger: ChargerResult, to food: MKMapItem) -> String {
         let meters = charger.mapItem.location.distance(from: food.location)
         let feet = Int((meters * 3.28084).rounded())
-        let minutes = max(1, Int(ceil(meters / 80)))
+        let minutes = max(1, Int(ceil(meters / FoodPreferenceKeys.walkingMetersPerMinute)))
         return "\(feet.formatted()) ft · ~\(minutes) min walk"
     }
 
@@ -907,11 +951,9 @@ struct SearchView: View {
     }
 
     private var selectedFoodCategories: [MKPointOfInterestCategory] {
-        var categories: [MKPointOfInterestCategory] = []
-        if includesRestaurants { categories.append(.restaurant) }
-        if includesCafes { categories.append(.cafe) }
-        if includesBakeries { categories.append(.bakery) }
-        return categories.isEmpty ? [.restaurant] : categories
+        FoodPreferenceKeys.categories(
+            restaurants: includesRestaurants, cafes: includesCafes, bakeries: includesBakeries
+        )
     }
 
     private func openSelectedChargerDirections() {

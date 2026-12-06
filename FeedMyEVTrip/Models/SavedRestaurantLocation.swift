@@ -32,11 +32,23 @@ final class SavedRestaurantLocation {
     }
 
     func matches(placeIdentifier: String?, latitude: Double, longitude: Double) -> Bool {
-        if let mapItemIdentifier, let placeIdentifier, mapItemIdentifier == placeIdentifier {
+        Self.matches(
+            savedIdentifier: mapItemIdentifier,
+            savedLocation: CLLocation(latitude: self.latitude, longitude: self.longitude),
+            placeIdentifier: placeIdentifier,
+            placeLocation: CLLocation(latitude: latitude, longitude: longitude)
+        )
+    }
+
+    static func matches(
+        savedIdentifier: String?,
+        savedLocation: CLLocation,
+        placeIdentifier: String?,
+        placeLocation: CLLocation
+    ) -> Bool {
+        if let savedIdentifier, let placeIdentifier, savedIdentifier == placeIdentifier {
             return true
         }
-        let here = CLLocation(latitude: self.latitude, longitude: self.longitude)
-        let there = CLLocation(latitude: latitude, longitude: longitude)
-        return here.distance(from: there) <= 20
+        return savedLocation.distance(from: placeLocation) <= 20
     }
 }

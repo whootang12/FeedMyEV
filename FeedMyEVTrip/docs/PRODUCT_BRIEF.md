@@ -14,6 +14,8 @@ Feed My EV Trip helps someone choose a useful charging stop on a drive by consid
 
 The goal is not to produce the longest list of chargers. It is to make the stop decision easier.
 
+The app finds restaurants the person likes that happen to have a charger nearby, not chargers that happen to have restaurants. Food leads discovery and results; the charger is how you get there.
+
 ## Who it is for
 
 The first release is a personal road-trip tool for someone planning a drive or making a stop decision while traveling. On-road touch interaction assumes the person is parked or a passenger. A driver-safe or CarPlay experience is a separate future concern.
@@ -51,7 +53,7 @@ Someone saved chargers while planning and now wants to see where those options f
 
 The app already supports route-based and nearby charger searches, time- or distance-based stop windows, maximum detour limits, connector preferences, nearby food, walking-distance preferences, saved chargers, and a bundled catalog of public DC-fast stations.
 
-Important gaps include journey-first search, destination autocomplete and disambiguation, time-of-day intent, cuisine or chain search, food-aware stop discovery, and comparing saved chargers against an active route.
+Important gaps include journey-first search, destination autocomplete and disambiguation, time-of-day intent, cuisine search, and comparing saved chargers against an active route.
 
 ## Product boundaries
 

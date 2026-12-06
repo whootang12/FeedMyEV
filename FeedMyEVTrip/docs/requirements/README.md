@@ -34,7 +34,7 @@ Each feature has its own file. Folders group related features. These notes are t
 - [Food details](food/food-details.md)
 - [Saved restaurants](food/saved-restaurants.md) — partial
 - [Personalized food](food/personalized-food.md) — partial
-- [Food-aware recommendations](food/food-aware-recommendations.md) — planned
+- [Food-aware recommendations](food/food-aware-recommendations.md) — implemented
 - [Walking routes](food/walking-routes.md) — planned
 
 ### Saved stops
