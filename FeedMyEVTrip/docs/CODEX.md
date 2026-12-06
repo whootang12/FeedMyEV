@@ -11,7 +11,7 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Product
 
-- The app finds a useful fast-charging stop on a drive, with nearby food that matches personal preferences.
+- The app finds restaurants the person likes along a drive that have a fast charger within walking distance.
 - The first release is for personal road-trip testing.
 - Charger discovery uses the bundled AFDC catalog. MapKit covers maps, places, routes, food, and navigation.
 - Store the AFDC API key in the device Keychain. Never commit it.
@@ -30,6 +30,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 - When a change affects what a person sees or does in the app, verify it and say what could not be checked.
 
 ## Log
+
+- 2026-11-07: The app finds restaurants the person likes that happen to have chargers, not chargers that happen to have restaurants. Route results are ranked by food match and lead with the restaurant.
 
 - 2026-11-07: The target stop window defaults to hours and steps by 0.5 hours. Miles remain available. Preference rows in the search drawer edit their setting in place; rows for filters that don't exist yet are plain text.
 

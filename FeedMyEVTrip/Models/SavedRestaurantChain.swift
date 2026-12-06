@@ -18,9 +18,12 @@ final class SavedRestaurantChain {
     }
 
     func matches(placeName: String?) -> Bool {
+        Self.matches(chainName: name, placeName: placeName)
+    }
+
+    static func matches(chainName: String, placeName: String?) -> Bool {
         guard let placeName else { return false }
-        let place = Self.normalizedName(placeName)
-        let chain = Self.normalizedName(name)
-        return !place.isEmpty && place == chain
+        let place = normalizedName(placeName)
+        return !place.isEmpty && place == normalizedName(chainName)
     }
 }

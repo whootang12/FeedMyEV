@@ -62,8 +62,7 @@ Find a useful EV charging stop along a drive, within a chosen time or distance w
 | Area                            | Remaining work                                                                                                                                                                                                                                            |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Charger data and preferences    | AFDC provider interface, station IDs, connector metadata, network names, DC-fast port counts, and CCS/NACS/CHAdeMO preferences are built. Add reliable power verification, vehicle/access compatibility beyond connector type, and filtering for compatible 150+ kW chargers. |
-| Personalized food preferences   | Saved chains are stored and preferred in nearby food. Add cuisines, and a way to search for a saved chain by name.                                                                                                                                         |
-| Food-aware stop recommendations | Check food matches before presenting recommended stops. Currently, food is loaded only after selecting a charger.                                                                                                                                         |
+| Personalized food preferences   | Saved chains are stored and preferred in nearby food, and route searches rank stops by saved places and chains. Add cuisines.                                                                                                                                         |
 | Walking directions              | Replace straight-line distance/time estimates with actual walking routes and travel times; apply the walking limit to those routes.                                                                                                                       |
 | Favorite notes and tags         | Charger and restaurant-location notes are saved. Add tags on saved chargers.                                                                                                                                                                               |
 | Real-world validation           | Test familiar routes and on-device use, charger coverage, detour accuracy, saved-stop inclusion, walking access, search throttling, cancellation, and the redesigned search panel.                                                                        |
@@ -111,6 +110,5 @@ Find a useful EV charging stop along a drive, within a chosen time or distance w
 
 1. Reliable charger data and compatibility preferences.
 2. Personalized food matching and real walking directions.
-3. Food-aware route recommendations.
-4. Charger tags and real-world validation before calling the MVP complete.
+3. Charger tags and real-world validation before calling the MVP complete.
 

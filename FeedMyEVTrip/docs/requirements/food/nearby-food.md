@@ -4,7 +4,7 @@ Status: Partial
 
 Code: `FeedMyEVTrip/Features/Search/SearchView.swift`, `FeedMyEVTrip/Services/MapSearchService.swift`
 
-Food is loaded after the user selects a charger. It is not used to rank route stops. Walking time is a straight-line estimate. Real walking routes are specified separately in [Walking routes](walking-routes.md).
+For nearby searches, food is loaded after the user selects a charger. Route searches find food first and rank stops by it; see [Food-aware recommendations](food-aware-recommendations.md). Walking time is a straight-line estimate. Real walking routes are specified separately in [Walking routes](walking-routes.md).
 
 ## Requirements
 

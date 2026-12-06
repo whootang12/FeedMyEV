@@ -171,6 +171,23 @@ final class MapSearchService: ObservableObject {
         return places.map(\.searchPlace)
     }
 
+    /// Points of interest matching a name, such as a restaurant chain, in a region.
+    func searchPlaces(named name: String, in region: MKCoordinateRegion) async throws -> [SearchPlace] {
+        let key = regionCacheKey(prefix: "named:\(name.lowercased())", region: region)
+        if let cached = cachedPlaces(for: key) {
+            return cached
+        }
+
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = name
+        request.resultTypes = .pointOfInterest
+        request.region = region
+        let response = try await execute(request: request)
+        let places = response.mapItems.map(CachedPlace.init)
+        store(key: key, kind: "named", region: region, places: places)
+        return places.map(\.searchPlace)
+    }
+
     func place(named name: String, near coordinate: CLLocationCoordinate2D) async throws -> MKMapItem? {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = name

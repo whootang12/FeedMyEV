@@ -1,15 +1,104 @@
 import MapKit
 import Combine
 
+/// A place to eat within walking distance of a route stop's charger.
+struct StopFood: Identifiable {
+    /// How well a place matches what the person likes. Higher is better.
+    enum Match: Int, Comparable {
+        case preferredType, savedChain, savedPlace
+
+        static func < (lhs: Match, rhs: Match) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+
+    let mapItem: MKMapItem
+    let walkingMeters: CLLocationDistance
+    let match: Match
+
+    var id: String {
+        let coordinate = mapItem.location.coordinate
+        return "\(coordinate.latitude):\(coordinate.longitude):\(mapItem.name ?? "")"
+    }
+    var name: String { mapItem.name ?? "Food option" }
+    var walkingMinutes: Int {
+        max(1, Int(ceil(walkingMeters / FoodPreferenceKeys.walkingMetersPerMinute)))
+    }
+
+    /// Best match first, then the shortest walk.
+    static func ordered(_ food: [StopFood]) -> [StopFood] {
+        food.sorted {
+            $0.match != $1.match ? $0.match > $1.match : $0.walkingMeters < $1.walkingMeters
+        }
+    }
+}
+
 struct RouteStop: Identifiable {
     var id: UUID { charger.id }
     let charger: ChargerResult
     let arrivalMinutes: Double
     let arrivalMiles: Double
     let detourMinutes: Double
+    /// Places to eat within the walking limit, best match first.
+    let food: [StopFood]
+
+    var bestFood: StopFood? { food.first }
 
     var summary: String {
         "\(Int(arrivalMinutes.rounded())) min ahead · \(Int(arrivalMiles.rounded())) mi · +\(Int(detourMinutes.rounded(.up))) min detour"
+    }
+
+    /// Stops with the best-matching food first. Detour breaks ties.
+    static func ranked(_ stops: [RouteStop]) -> [RouteStop] {
+        stops.sorted { lhs, rhs in
+            let lhsMatch = lhs.bestFood?.match.rawValue ?? -1
+            let rhsMatch = rhs.bestFood?.match.rawValue ?? -1
+            return lhsMatch != rhsMatch ? lhsMatch > rhsMatch : lhs.detourMinutes < rhs.detourMinutes
+        }
+    }
+}
+
+/// What the person likes to eat, copied from settings and saved restaurants
+/// so a route search doesn't depend on SwiftData objects.
+struct FoodTaste {
+    struct SavedPlace {
+        let name: String
+        let address: String
+        let location: CLLocation
+        let identifier: String?
+
+        init(_ saved: SavedRestaurantLocation) {
+            name = saved.name
+            address = saved.address
+            location = CLLocation(latitude: saved.latitude, longitude: saved.longitude)
+            identifier = saved.mapItemIdentifier
+        }
+
+        func matches(_ item: MKMapItem) -> Bool {
+            SavedRestaurantLocation.matches(
+                savedIdentifier: identifier,
+                savedLocation: location,
+                placeIdentifier: item.identifier?.rawValue,
+                placeLocation: item.location
+            )
+        }
+
+        var mapItem: MKMapItem {
+            let item = MKMapItem(location: location, address: MKAddress(fullAddress: address, shortAddress: nil))
+            item.name = name
+            return item
+        }
+    }
+
+    let categories: [MKPointOfInterestCategory]
+    let maximumWalkingMeters: CLLocationDistance
+    let savedChainNames: [String]
+    let savedPlaces: [SavedPlace]
+
+    func match(for item: MKMapItem) -> StopFood.Match {
+        if savedPlaces.contains(where: { $0.matches(item) }) { return .savedPlace }
+        if savedChainNames.contains(where: { SavedRestaurantChain.matches(chainName: $0, placeName: item.name) }) {
+            return .savedChain
+        }
+        return .preferredType
     }
 }
 
@@ -100,8 +189,28 @@ final class RouteStopService: ObservableObject {
         activeDirections = nil
     }
 
+    /// Chargers farther than this from the route aren't considered.
+    private let corridorWidth: CLLocationDistance = 8_000
+    /// Most food lookups per search, to stay inside Apple Maps request limits.
+    private let foodLookupLimit = 16
+    /// Most stops that get driving-time checks, not counting saved chargers.
+    private let drivingCheckLimit = 10
+    /// Saved chains searched by name along the route, and route pieces per chain.
+    private let chainSearchLimit = 4
+    private let chainRegionLimit = 3
+
+    private struct Candidate {
+        let charger: ChargerResult
+        let offset: CLLocationDistance
+        /// Liked food found before the food lookup: saved places and chain matches.
+        var anchorFood: [MKMapItem] = []
+        var food: [StopFood] = []
+        var foodChecked = false
+    }
+
     func find(originQuery: String, location: CLLocation?, destinationQuery: String,
-              destinationPlace: SearchPlace? = nil, window: StopWindow, maximumDetour: Double, savedChargers: [ChargerResult]) async throws -> RouteStopResults {
+              destinationPlace: SearchPlace? = nil, window: StopWindow, maximumDetour: Double,
+              savedChargers: [ChargerResult], taste: FoodTaste) async throws -> RouteStopResults {
         progress = "Loading charger catalog…"
         let catalog = try await AFDCChargerProvider.shared.loadChargers()
         try Task.checkCancellation()
@@ -136,16 +245,14 @@ final class RouteStopService: ObservableObject {
         let upperFraction = min(1, window.upper / total + (window.unit == .minutes ? 0.12 : 0.02))
         let start = geometry.length * lowerFraction
         let end = geometry.length * upperFraction
+        let walk = taste.maximumWalkingMeters
+        var notices = ["Driving estimates can change. Detours exclude charging and meal time."]
+
+        // 1. Chargers in the stop window. The edge is one walk wider than the
+        // corridor, so a charger beside a liked restaurant at the edge counts.
         progress = "Finding chargers along your route…"
-        let padding = 8_000 * MKMapPointsPerMeterAtLatitude(route.polyline.coordinate.latitude)
+        let padding = (corridorWidth + walk) * MKMapPointsPerMeterAtLatitude(route.polyline.coordinate.latitude)
         let bounds = route.polyline.boundingMapRect.insetBy(dx: -padding, dy: -padding)
-        let ranked = catalog.filter { bounds.contains(MKMapPoint($0.coordinate)) }
-            .map { ($0, geometry.projection(of: $0.coordinate)) }
-            .filter { $0.1.offset <= 8_000 && $0.1.along >= start && $0.1.along <= end }
-            .sorted { $0.1.offset < $1.1.offset }.map { $0.0 }
-        var failures = 0
-        // Saved stops bypass the approximate corridor and discovery cap. Actual driving
-        // routes below decide whether they meet the arrival window and detour limit.
         var savedCandidates: [ChargerResult] = []
         for saved in savedChargers {
             // Use the catalog's stable ID and current metadata for matching favorites.
@@ -153,15 +260,126 @@ final class RouteStopService: ObservableObject {
             if !savedCandidates.contains(where: { $0.matches(charger) }) { savedCandidates.append(charger) }
         }
         let compatibleSaved = savedCandidates.filter { ChargerConnector.allows($0.connectorCodes) }
-        let unsavedCandidates = ranked.filter { candidate in
-            ChargerConnector.allows(candidate.connectorCodes)
-                && !compatibleSaved.contains { $0.matches(candidate) }
+        var candidates: [Candidate] = catalog
+            .filter { bounds.contains(MKMapPoint($0.coordinate)) && ChargerConnector.allows($0.connectorCodes) }
+            .filter { charger in !compatibleSaved.contains { $0.matches(charger) } }
+            .compactMap { charger in
+                let projection = geometry.projection(of: charger.coordinate)
+                guard projection.along >= start, projection.along <= end,
+                      projection.offset <= corridorWidth + walk else { return nil }
+                return Candidate(charger: charger, offset: projection.offset)
+            }
+
+        // 2. Restaurants the person likes, found before looking at chargers.
+        func inCorridor(_ item: MKMapItem) -> Bool {
+            let projection = geometry.projection(of: item.location.coordinate)
+            return projection.along >= start && projection.along <= end && projection.offset <= corridorWidth
         }
-        let checkedCandidates = compatibleSaved + Array(unsavedCandidates.prefix(12))
-        var stops: [RouteStop] = []
-        for (index, charger) in checkedCandidates.enumerated() {
+        func anchor(_ item: MKMapItem) {
+            for index in candidates.indices
+            where candidates[index].charger.mapItem.location.distance(from: item.location) <= walk
+                && !candidates[index].anchorFood.contains(where: { $0.location.distance(from: item.location) <= 20 }) {
+                candidates[index].anchorFood.append(item)
+            }
+        }
+        for place in taste.savedPlaces where inCorridor(place.mapItem) {
+            anchor(place.mapItem)
+        }
+        var foodIncomplete = false
+        let chains = Array(taste.savedChainNames.prefix(chainSearchLimit))
+        if taste.savedChainNames.count > chains.count {
+            notices.append("Searched along the route for \(chains.count) of your \(taste.savedChainNames.count) saved chains.")
+        }
+        let chainRegions = chains.isEmpty ? [] : regions(along: geometry, from: start, to: end)
+        chainSearch: for chain in chains {
+            progress = "Looking for \(chain) along your route…"
+            for region in chainRegions {
+                try Task.checkCancellation()
+                do {
+                    let found = try await places.searchPlaces(named: chain, in: region)
+                    for place in found
+                    where SavedRestaurantChain.matches(chainName: chain, placeName: place.mapItem.name)
+                        && inCorridor(place.mapItem) {
+                        anchor(place.mapItem)
+                    }
+                } catch MapSearchFailure.throttled {
+                    foodIncomplete = true
+                    break chainSearch
+                } catch {
+                    try Task.checkCancellation()
+                    foodIncomplete = true
+                }
+            }
+        }
+
+        // Without a liked restaurant, a charger must be inside the corridor.
+        candidates.removeAll { $0.offset > corridorWidth && $0.anchorFood.isEmpty }
+
+        // 3. Food near the chargers. Chargers that share a spot share one lookup.
+        // Spots with liked restaurants go first, then those closest to the route.
+        let clusters = Self.clusters(of: candidates.map(\.charger.coordinate), within: 150)
+            .sorted { lhs, rhs in
+                let lhsAnchored = lhs.contains { !candidates[$0].anchorFood.isEmpty }
+                let rhsAnchored = rhs.contains { !candidates[$0].anchorFood.isEmpty }
+                if lhsAnchored != rhsAnchored { return lhsAnchored }
+                return lhs.map { candidates[$0].offset }.min()! < rhs.map { candidates[$0].offset }.min()!
+            }
+        let checkedClusters = clusters.prefix(foodLookupLimit)
+        foodLookups: for (index, cluster) in checkedClusters.enumerated() {
             try Task.checkCancellation()
-            progress = "Checking driving time \(index + 1) of \(checkedCandidates.count)…"
+            progress = "Checking food near stops \(index + 1) of \(checkedClusters.count)…"
+            // Every member is within 150 m of the first, so this radius covers each one's walk.
+            let center = candidates[cluster[0]].charger.coordinate
+            do {
+                let found = try await places.searchFood(around: center, radius: walk + 150,
+                                                        categories: taste.categories)
+                for member in cluster {
+                    candidates[member].food = food(near: candidates[member].charger,
+                                                   from: found.map(\.mapItem) + candidates[member].anchorFood,
+                                                   taste: taste)
+                    candidates[member].foodChecked = true
+                }
+            } catch MapSearchFailure.throttled {
+                foodIncomplete = true
+                break foodLookups
+            } catch {
+                try Task.checkCancellation()
+                foodIncomplete = true
+            }
+        }
+        // Liked restaurants are known even where the full lookup didn't run.
+        for index in candidates.indices where !candidates[index].foodChecked && !candidates[index].anchorFood.isEmpty {
+            candidates[index].food = food(near: candidates[index].charger, from: candidates[index].anchorFood, taste: taste)
+        }
+        if clusters.count > checkedClusters.count {
+            notices.append("Food was checked near the \(checkedClusters.count) charging spots closest to your route; \(clusters.count - checkedClusters.count) more weren’t checked.")
+        }
+        let withoutFood = candidates.filter { $0.foodChecked && $0.food.isEmpty }.count
+        if withoutFood > 0 {
+            let minutes = Int((walk / FoodPreferenceKeys.walkingMetersPerMinute).rounded())
+            notices.append("\(withoutFood) \(withoutFood == 1 ? "charger has" : "chargers have") no matching food within a \(minutes)-minute walk and \(withoutFood == 1 ? "isn’t" : "aren’t") shown.")
+        }
+
+        // 4. Driving checks for the best food stops and every saved charger.
+        let foodStops = candidates.filter { !$0.food.isEmpty }.sorted { lhs, rhs in
+            let lhsBest = lhs.food[0].match, rhsBest = rhs.food[0].match
+            if lhsBest != rhsBest { return lhsBest > rhsBest }
+            let lhsLiked = lhs.food.filter { $0.match != .preferredType }.count
+            let rhsLiked = rhs.food.filter { $0.match != .preferredType }.count
+            if lhsLiked != rhsLiked { return lhsLiked > rhsLiked }
+            return lhs.offset < rhs.offset
+        }
+        if foodStops.count > drivingCheckLimit {
+            notices.append("Driving times were checked for the \(drivingCheckLimit) best food matches.")
+        }
+        let checked: [Candidate] = compatibleSaved.map { Candidate(charger: $0, offset: 0) }
+            + foodStops.prefix(drivingCheckLimit)
+        var stops: [RouteStop] = []
+        var failures = 0
+        for (index, candidate) in checked.enumerated() {
+            try Task.checkCancellation()
+            progress = "Checking driving time \(index + 1) of \(checked.count)…"
+            let charger = candidate.charger
             do {
                 let first = try await drivingRoute(from: origin, to: charger.mapItem)
                 let minutes = first.expectedTravelTime / 60
@@ -170,7 +388,19 @@ final class RouteStopService: ObservableObject {
                 let second = try await drivingRoute(from: charger.mapItem, to: destination.mapItem)
                 let detour = max(0, (first.expectedTravelTime + second.expectedTravelTime - route.expectedTravelTime) / 60)
                 guard detour <= maximumDetour else { continue }
-                stops.append(RouteStop(charger: charger, arrivalMinutes: minutes, arrivalMiles: miles, detourMinutes: detour))
+                var food = candidate.food
+                if food.isEmpty {
+                    // Saved chargers are kept even without food; look it up now that they qualify.
+                    if let found = try? await places.searchFood(around: charger.coordinate, radius: walk,
+                                                                categories: taste.categories) {
+                        food = self.food(near: charger, from: found.map(\.mapItem), taste: taste)
+                    } else {
+                        try Task.checkCancellation()
+                        foodIncomplete = true
+                    }
+                }
+                stops.append(RouteStop(charger: charger, arrivalMinutes: minutes, arrivalMiles: miles,
+                                       detourMinutes: detour, food: food))
             } catch {
                 try Task.checkCancellation()
                 let ns = error as NSError
@@ -179,9 +409,8 @@ final class RouteStopService: ObservableObject {
             }
         }
         try Task.checkCancellation()
-        var notices = ["Driving estimates can change. Detours exclude charging and meal time."]
-        if failures > 0 { notices.append("Some areas or driving estimates were unavailable; results may be incomplete.") }
-        if unsavedCandidates.count > 12 { notices.append("Driving estimates were checked for 12 nearby chargers plus saved stops. Narrow the window for a more focused search.") }
+        if foodIncomplete { notices.append("Some food checks didn’t finish, so results may be incomplete.") }
+        if failures > 0 { notices.append("Some driving estimates were unavailable; results may be incomplete.") }
         notices.append("Charger data: AFDC. U.S. public DC-fast stations; not live availability.")
         if let warning = AFDCChargerProvider.shared.warning { notices.append(warning) }
         let segmentStart = geometry.length * min(1, window.lower / total)
@@ -192,11 +421,68 @@ final class RouteStopService: ObservableObject {
         return RouteStopResults(route: route,
                                 stopSegment: MKPolyline(coordinates: segmentCoordinates, count: segmentCoordinates.count),
                                 windowDescription: "\(Int(window.lower))–\(Int(window.upper)) \(window.unit.rawValue.lowercased()) ahead · Max detour \(Int(maximumDetour)) min",
-                                stops: stops.sorted { $0.detourMinutes < $1.detourMinutes },
+                                stops: RouteStop.ranked(stops),
                                 destinationName: destination.mapItem.name ?? destinationQuery,
                                 startCoordinate: origin.location.coordinate,
                                 destinationCoordinate: destination.mapItem.location.coordinate,
                                 notice: notices.joined(separator: " "))
+    }
+
+    /// Food within the walking limit of a charger, matched to the person's taste, best first.
+    private func food(near charger: ChargerResult, from items: [MKMapItem], taste: FoodTaste) -> [StopFood] {
+        var food: [StopFood] = []
+        for item in items {
+            let meters = charger.mapItem.location.distance(from: item.location)
+            guard meters <= taste.maximumWalkingMeters else { continue }
+            // The same place can come from the food lookup and a liked-restaurant search.
+            if let existing = food.firstIndex(where: {
+                $0.mapItem.location.distance(from: item.location) <= 20
+                    && ($0.name == (item.name ?? "Food option") || item.identifier != nil && $0.mapItem.identifier == item.identifier)
+            }) {
+                let match = taste.match(for: item)
+                if match > food[existing].match {
+                    food[existing] = StopFood(mapItem: food[existing].mapItem, walkingMeters: meters, match: match)
+                }
+                continue
+            }
+            food.append(StopFood(mapItem: item, walkingMeters: meters, match: taste.match(for: item)))
+        }
+        return StopFood.ordered(food)
+    }
+
+    /// Search regions covering the stop-window part of the route, padded to the corridor.
+    private func regions(along geometry: RouteGeometry, from start: Double, to end: Double) -> [MKCoordinateRegion] {
+        let pieceCount = min(chainRegionLimit, max(1, Int(ceil((end - start) / 50_000))))
+        let pieceLength = (end - start) / Double(pieceCount)
+        return (0..<pieceCount).map { piece in
+            let coordinates = (0...20).map {
+                geometry.coordinate(at: start + pieceLength * (Double(piece) + Double($0) / 20))
+            }
+            let latitudes = coordinates.map(\.latitude), longitudes = coordinates.map(\.longitude)
+            let center = CLLocationCoordinate2D(latitude: (latitudes.min()! + latitudes.max()!) / 2,
+                                                longitude: (longitudes.min()! + longitudes.max()!) / 2)
+            let latitudePadding = corridorWidth / 111_000
+            let longitudePadding = corridorWidth / (111_000 * max(0.1, cos(center.latitude * .pi / 180)))
+            return MKCoordinateRegion(
+                center: center,
+                span: MKCoordinateSpan(latitudeDelta: latitudes.max()! - latitudes.min()! + 2 * latitudePadding,
+                                       longitudeDelta: longitudes.max()! - longitudes.min()! + 2 * longitudePadding)
+            )
+        }
+    }
+
+    /// Groups of indexes whose coordinates are within `distance` of the group's first member.
+    static func clusters(of coordinates: [CLLocationCoordinate2D], within distance: CLLocationDistance) -> [[Int]] {
+        var clusters: [(center: CLLocation, members: [Int])] = []
+        for (index, coordinate) in coordinates.enumerated() {
+            let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            if let match = clusters.firstIndex(where: { $0.center.distance(from: location) <= distance }) {
+                clusters[match].members.append(index)
+            } else {
+                clusters.append((location, [index]))
+            }
+        }
+        return clusters.map(\.members)
     }
 
     private func drivingRoute(from: MKMapItem, to: MKMapItem) async throws -> MKRoute {

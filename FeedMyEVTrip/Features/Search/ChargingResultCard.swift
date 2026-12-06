@@ -91,7 +91,7 @@ struct ChargingResultCard: View {
     }
 }
 
-private struct ChargingResultMetric: View {
+struct ChargingResultMetric: View {
     let systemImage: String
     let text: String
 

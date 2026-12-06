@@ -24,6 +24,8 @@ struct FindMyStopView: View {
     }
 
     @Query private var savedStops: [SavedStop]
+    @Query(sort: \SavedRestaurantChain.savedAt, order: .reverse) private var savedChains: [SavedRestaurantChain]
+    @Query private var savedRestaurants: [SavedRestaurantLocation]
     @StateObject private var service = RouteStopService()
     /// Shared with the search screen so the route form starts with its location.
     @ObservedObject var locationService: LocationService
@@ -37,6 +39,9 @@ struct FindMyStopView: View {
     @AppStorage(RouteWindowSettings.upperKey) private var upper = RouteWindowSettings.defaultUpper
     @AppStorage("route.maximumDetour") private var maximumDetour = 20.0
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes) private var maximumWalkingMinutes = 15
+    @AppStorage(FoodPreferenceKeys.includesRestaurants) private var includesRestaurants = true
+    @AppStorage(FoodPreferenceKeys.includesCafes) private var includesCafes = true
+    @AppStorage(FoodPreferenceKeys.includesBakeries) private var includesBakeries = true
     @State private var selectedTab = RouteTab.driving
     @State private var isStopWindowExpanded = false
     @State private var isSearching = false
@@ -246,6 +251,14 @@ struct FindMyStopView: View {
         errorMessage = nil
         let destinationQuery = destination.trimmingCharacters(in: .whitespacesAndNewlines)
         let destinationPlace = resolvedDestination?.name == destinationQuery ? resolvedDestination?.place : nil
+        let taste = FoodTaste(
+            categories: FoodPreferenceKeys.categories(
+                restaurants: includesRestaurants, cafes: includesCafes, bakeries: includesBakeries
+            ),
+            maximumWalkingMeters: Double(maximumWalkingMinutes) * FoodPreferenceKeys.walkingMetersPerMinute,
+            savedChainNames: savedChains.map(\.name),
+            savedPlaces: savedRestaurants.map(FoodTaste.SavedPlace.init)
+        )
         searchTask = Task {
             do {
                 let result = try await service.find(
@@ -255,7 +268,8 @@ struct FindMyStopView: View {
                     destinationPlace: destinationPlace,
                     window: StopWindow(unit: unit, lower: lower, upper: upper),
                     maximumDetour: maximumDetour,
-                    savedChargers: savedStops.map { ChargerResult(savedStop: $0) }
+                    savedChargers: savedStops.map { ChargerResult(savedStop: $0) },
+                    taste: taste
                 )
                 try Task.checkCancellation()
                 onResults(result)
