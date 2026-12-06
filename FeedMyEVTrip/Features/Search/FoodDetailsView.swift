@@ -15,6 +15,7 @@ struct FoodDetailsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var savedChains: [SavedRestaurantChain]
     @Query private var savedLocations: [SavedRestaurantLocation]
+    @AppStorage(HiddenChains.storageKey) private var hiddenChains = ""
 
     let food: MKMapItem
     let charger: MKMapItem
@@ -76,6 +77,18 @@ struct FoodDetailsView: View {
                     Text("A saved chain matches this restaurant’s name wherever it appears. Notes belong to this location.")
                 }
 
+                Section {
+                    Button(role: isChainHidden ? nil : .destructive, action: toggleHidden) {
+                        Label(
+                            isChainHidden ? "Show this chain again" : "Hide this chain",
+                            systemImage: isChainHidden ? "eye" : "eye.slash"
+                        )
+                    }
+                    .disabled(chainName == nil)
+                } footer: {
+                    Text("A hidden chain is left out of results everywhere, unless you saved that exact location. Manage hidden chains in Preferences.")
+                }
+
                 Section("More details") {
                     Button {
                         MKMapItem.openMaps(with: [charger, food], launchOptions: [
@@ -127,6 +140,10 @@ struct FoodDetailsView: View {
         savedChains.contains { $0.matches(placeName: food.name) }
     }
 
+    private var isChainHidden: Bool {
+        FoodExclusions(hiddenChainNames: HiddenChains.names(from: hiddenChains)).isHidden(food.name)
+    }
+
     private var isLocationSaved: Bool {
         savedLocations.contains { matchesCurrentPlace($0) }
     }
@@ -142,9 +159,21 @@ struct FoodDetailsView: View {
         guard let chainName else { return }
         let matches = fetchedChains().filter { $0.matches(placeName: chainName) }
         if matches.isEmpty {
+            hiddenChains = HiddenChains.removing(chainName, from: hiddenChains)
             modelContext.insert(SavedRestaurantChain(name: chainName))
         } else {
             matches.forEach(modelContext.delete)
+        }
+    }
+
+    /// Hiding a chain also stops saving it, since the two contradict each other.
+    private func toggleHidden() {
+        guard let chainName else { return }
+        if isChainHidden {
+            hiddenChains = HiddenChains.removing(chainName, from: hiddenChains)
+        } else {
+            fetchedChains().filter { $0.matches(placeName: chainName) }.forEach(modelContext.delete)
+            hiddenChains = HiddenChains.adding(chainName, to: hiddenChains)
         }
     }
 

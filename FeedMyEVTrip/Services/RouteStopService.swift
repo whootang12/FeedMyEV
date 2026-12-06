@@ -1,7 +1,7 @@
 import MapKit
 import Combine
 
-/// A place to eat within walking distance of a route stop's charger.
+/// A place to eat within walking distance of a stop's charger.
 struct StopFood: Identifiable {
     /// How well a place matches what the person likes. Higher is better.
     enum Match: Int, Comparable {
@@ -29,35 +29,85 @@ struct StopFood: Identifiable {
             $0.match != $1.match ? $0.match > $1.match : $0.walkingMeters < $1.walkingMeters
         }
     }
+
+    /// Food within the walking limit of `location` that the person would want,
+    /// best first. Excluded and hidden places are left out.
+    static func matching(near location: CLLocation, from items: [MKMapItem], taste: FoodTaste) -> [StopFood] {
+        var food: [StopFood] = []
+        for item in items {
+            let meters = location.distance(from: item.location)
+            guard meters <= taste.maximumWalkingMeters, let match = taste.match(for: item) else { continue }
+            // The same place can come from the food lookup and a liked-restaurant search.
+            if let existing = food.firstIndex(where: {
+                $0.mapItem.location.distance(from: item.location) <= 20
+                    && ($0.name == (item.name ?? "Food option") || item.identifier != nil && $0.mapItem.identifier == item.identifier)
+            }) {
+                if match > food[existing].match {
+                    food[existing] = StopFood(mapItem: food[existing].mapItem, walkingMeters: meters, match: match)
+                }
+                continue
+            }
+            food.append(StopFood(mapItem: item, walkingMeters: meters, match: match))
+        }
+        return ordered(food)
+    }
 }
 
 struct RouteStop: Identifiable {
+    /// Where the stop is: on a drive, or in an area the person searched.
+    enum Placement {
+        case route(arrivalMinutes: Double, arrivalMiles: Double, detourMinutes: Double)
+        case nearby(meters: CLLocationDistance)
+    }
+
     var id: UUID { charger.id }
     let charger: ChargerResult
-    let arrivalMinutes: Double
-    let arrivalMiles: Double
-    let detourMinutes: Double
+    let placement: Placement
     /// Places to eat within the walking limit, best match first.
     let food: [StopFood]
 
     var bestFood: StopFood? { food.first }
 
     var summary: String {
-        "\(Int(arrivalMinutes.rounded())) min ahead · \(Int(arrivalMiles.rounded())) mi · +\(Int(detourMinutes.rounded(.up))) min detour"
+        switch placement {
+        case let .route(arrivalMinutes, arrivalMiles, detourMinutes):
+            "\(Int(arrivalMinutes.rounded())) min ahead · \(Int(arrivalMiles.rounded())) mi · +\(Int(detourMinutes.rounded(.up))) min detour"
+        case let .nearby(meters):
+            "\(Self.milesDescription(meters)) from the search center"
+        }
     }
 
-    /// Stops with the best-matching food first. Detour breaks ties.
+    static func milesDescription(_ meters: CLLocationDistance) -> String {
+        let miles = meters / 1_609.344
+        return "\(miles.formatted(.number.precision(.fractionLength(miles < 10 ? 1 : 0)))) mi"
+    }
+
+    /// What breaks ties between stops with equally good food: detour on a
+    /// route, distance from the search center nearby.
+    private var cost: Double {
+        switch placement {
+        case let .route(_, _, detourMinutes): detourMinutes
+        case let .nearby(meters): meters
+        }
+    }
+
+    /// The same stop with only the food that passes `keep`.
+    func keepingFood(where keep: (StopFood) -> Bool) -> RouteStop {
+        RouteStop(charger: charger, placement: placement, food: food.filter(keep))
+    }
+
+    /// Stops with the best-matching food first. Detour or distance breaks ties.
     static func ranked(_ stops: [RouteStop]) -> [RouteStop] {
         stops.sorted { lhs, rhs in
             let lhsMatch = lhs.bestFood?.match.rawValue ?? -1
             let rhsMatch = rhs.bestFood?.match.rawValue ?? -1
-            return lhsMatch != rhsMatch ? lhsMatch > rhsMatch : lhs.detourMinutes < rhs.detourMinutes
+            return lhsMatch != rhsMatch ? lhsMatch > rhsMatch : lhs.cost < rhs.cost
         }
     }
 }
 
 /// What the person likes to eat, copied from settings and saved restaurants
-/// so a route search doesn't depend on SwiftData objects.
+/// so a search doesn't depend on SwiftData objects.
 struct FoodTaste {
     struct SavedPlace {
         let name: String
@@ -92,13 +142,40 @@ struct FoodTaste {
     let maximumWalkingMeters: CLLocationDistance
     let savedChainNames: [String]
     let savedPlaces: [SavedPlace]
+    var exclusions: FoodExclusions = .none
 
-    func match(for item: MKMapItem) -> StopFood.Match {
+    /// How well a place matches, or nil when it should be left out. A saved
+    /// place is always kept. A hidden chain is always left out otherwise. A
+    /// saved chain is kept even if its group of chains is turned off.
+    func match(for item: MKMapItem) -> StopFood.Match? {
         if savedPlaces.contains(where: { $0.matches(item) }) { return .savedPlace }
+        if exclusions.isHidden(item.name) { return nil }
         if savedChainNames.contains(where: { SavedRestaurantChain.matches(chainName: $0, placeName: item.name) }) {
             return .savedChain
         }
+        if exclusions.isExcludedByGroup(item.name) { return nil }
         return .preferredType
+    }
+
+    /// The person's current food preferences, with saved chains newest first.
+    static func current(
+        savedChains: [SavedRestaurantChain],
+        savedPlaces: [SavedRestaurantLocation],
+        defaults: UserDefaults = .standard
+    ) -> FoodTaste {
+        func flag(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
+        let minutes = defaults.object(forKey: FoodPreferenceKeys.maximumWalkingMinutes) as? Int ?? 15
+        return FoodTaste(
+            categories: FoodPreferenceKeys.categories(
+                restaurants: flag(FoodPreferenceKeys.includesRestaurants),
+                cafes: flag(FoodPreferenceKeys.includesCafes),
+                bakeries: flag(FoodPreferenceKeys.includesBakeries)
+            ),
+            maximumWalkingMeters: Double(minutes) * FoodPreferenceKeys.walkingMetersPerMinute,
+            savedChainNames: savedChains.sorted { $0.savedAt > $1.savedAt }.map(\.name),
+            savedPlaces: savedPlaces.map(SavedPlace.init),
+            exclusions: .current(defaults: defaults)
+        )
     }
 }
 
@@ -111,6 +188,21 @@ struct RouteStopResults {
     let startCoordinate: CLLocationCoordinate2D
     let destinationCoordinate: CLLocationCoordinate2D
     let notice: String?
+
+    /// The same results with only the food that passes `keep`. A stop left
+    /// with no food is dropped unless `keepsStop` says otherwise.
+    func keepingFood(where keep: (StopFood) -> Bool, keepsStop: (RouteStop) -> Bool) -> RouteStopResults {
+        RouteStopResults(
+            route: route,
+            stopSegment: stopSegment,
+            windowDescription: windowDescription,
+            stops: stops.map { $0.keepingFood(where: keep) }.filter { !$0.food.isEmpty || keepsStop($0) },
+            destinationName: destinationName,
+            startCoordinate: startCoordinate,
+            destinationCoordinate: destinationCoordinate,
+            notice: notice
+        )
+    }
 }
 
 enum StopWindowUnit: String, CaseIterable, Identifiable {
@@ -177,6 +269,19 @@ struct RouteGeometry {
     }
 }
 
+/// Food-first results for an area the person searched, rather than a drive.
+struct NearbyStopResults {
+    let stops: [RouteStop]
+    let notice: String?
+
+    func keepingFood(where keep: (StopFood) -> Bool, keepsStop: (RouteStop) -> Bool) -> NearbyStopResults {
+        NearbyStopResults(
+            stops: stops.map { $0.keepingFood(where: keep) }.filter { !$0.food.isEmpty || keepsStop($0) },
+            notice: notice
+        )
+    }
+}
+
 @MainActor
 final class RouteStopService: ObservableObject {
     @Published var progress = "Calculating route…"
@@ -201,11 +306,19 @@ final class RouteStopService: ObservableObject {
 
     private struct Candidate {
         let charger: ChargerResult
+        /// Distance from the route, or from the center of a nearby search.
         let offset: CLLocationDistance
+        var isSaved = false
         /// Liked food found before the food lookup: saved places and chain matches.
         var anchorFood: [MKMapItem] = []
         var food: [StopFood] = []
         var foodChecked = false
+    }
+
+    private struct FoodCheck {
+        var incomplete = false
+        var checkedSpots = 0
+        var totalSpots = 0
     }
 
     func find(originQuery: String, location: CLLocation?, destinationQuery: String,
@@ -275,89 +388,34 @@ final class RouteStopService: ObservableObject {
             let projection = geometry.projection(of: item.location.coordinate)
             return projection.along >= start && projection.along <= end && projection.offset <= corridorWidth
         }
-        func anchor(_ item: MKMapItem) {
-            for index in candidates.indices
-            where candidates[index].charger.mapItem.location.distance(from: item.location) <= walk
-                && !candidates[index].anchorFood.contains(where: { $0.location.distance(from: item.location) <= 20 }) {
-                candidates[index].anchorFood.append(item)
-            }
-        }
         for place in taste.savedPlaces where inCorridor(place.mapItem) {
-            anchor(place.mapItem)
+            anchor(place.mapItem, in: &candidates, walk: walk)
         }
-        var foodIncomplete = false
         let chains = Array(taste.savedChainNames.prefix(chainSearchLimit))
         if taste.savedChainNames.count > chains.count {
             notices.append("Searched along the route for \(chains.count) of your \(taste.savedChainNames.count) saved chains.")
         }
-        let chainRegions = chains.isEmpty ? [] : regions(along: geometry, from: start, to: end)
-        chainSearch: for chain in chains {
-            progress = "Looking for \(chain) along your route…"
-            for region in chainRegions {
-                try Task.checkCancellation()
-                do {
-                    let found = try await places.searchPlaces(named: chain, in: region)
-                    for place in found
-                    where SavedRestaurantChain.matches(chainName: chain, placeName: place.mapItem.name)
-                        && inCorridor(place.mapItem) {
-                        anchor(place.mapItem)
-                    }
-                } catch MapSearchFailure.throttled {
-                    foodIncomplete = true
-                    break chainSearch
-                } catch {
-                    try Task.checkCancellation()
-                    foodIncomplete = true
-                }
-            }
-        }
+        var foodIncomplete = try await searchChains(
+            chains,
+            in: chains.isEmpty ? [] : regions(along: geometry, from: start, to: end),
+            where: inCorridor,
+            anchoringIn: &candidates,
+            walk: walk,
+            progressSuffix: "along your route"
+        )
 
         // Without a liked restaurant, a charger must be inside the corridor.
         candidates.removeAll { $0.offset > corridorWidth && $0.anchorFood.isEmpty }
 
-        // 3. Food near the chargers. Chargers that share a spot share one lookup.
-        // Spots with liked restaurants go first, then those closest to the route.
-        let clusters = Self.clusters(of: candidates.map(\.charger.coordinate), within: 150)
-            .sorted { lhs, rhs in
-                let lhsAnchored = lhs.contains { !candidates[$0].anchorFood.isEmpty }
-                let rhsAnchored = rhs.contains { !candidates[$0].anchorFood.isEmpty }
-                if lhsAnchored != rhsAnchored { return lhsAnchored }
-                return lhs.map { candidates[$0].offset }.min()! < rhs.map { candidates[$0].offset }.min()!
-            }
-        let checkedClusters = clusters.prefix(foodLookupLimit)
-        foodLookups: for (index, cluster) in checkedClusters.enumerated() {
-            try Task.checkCancellation()
-            progress = "Checking food near stops \(index + 1) of \(checkedClusters.count)…"
-            // Every member is within 150 m of the first, so this radius covers each one's walk.
-            let center = candidates[cluster[0]].charger.coordinate
-            do {
-                let found = try await places.searchFood(around: center, radius: walk + 150,
-                                                        categories: taste.categories)
-                for member in cluster {
-                    candidates[member].food = food(near: candidates[member].charger,
-                                                   from: found.map(\.mapItem) + candidates[member].anchorFood,
-                                                   taste: taste)
-                    candidates[member].foodChecked = true
-                }
-            } catch MapSearchFailure.throttled {
-                foodIncomplete = true
-                break foodLookups
-            } catch {
-                try Task.checkCancellation()
-                foodIncomplete = true
-            }
-        }
-        // Liked restaurants are known even where the full lookup didn't run.
-        for index in candidates.indices where !candidates[index].foodChecked && !candidates[index].anchorFood.isEmpty {
-            candidates[index].food = food(near: candidates[index].charger, from: candidates[index].anchorFood, taste: taste)
-        }
-        if clusters.count > checkedClusters.count {
-            notices.append("Food was checked near the \(checkedClusters.count) charging spots closest to your route; \(clusters.count - checkedClusters.count) more weren’t checked.")
+        // 3. Food near the chargers.
+        let check = try await checkFood(for: &candidates, taste: taste)
+        foodIncomplete = foodIncomplete || check.incomplete
+        if check.totalSpots > check.checkedSpots {
+            notices.append("Food was checked near the \(check.checkedSpots) charging spots closest to your route; \(check.totalSpots - check.checkedSpots) more weren’t checked.")
         }
         let withoutFood = candidates.filter { $0.foodChecked && $0.food.isEmpty }.count
         if withoutFood > 0 {
-            let minutes = Int((walk / FoodPreferenceKeys.walkingMetersPerMinute).rounded())
-            notices.append("\(withoutFood) \(withoutFood == 1 ? "charger has" : "chargers have") no matching food within a \(minutes)-minute walk and \(withoutFood == 1 ? "isn’t" : "aren’t") shown.")
+            notices.append(withoutFoodNotice(count: withoutFood, walk: walk))
         }
 
         // 4. Driving checks for the best food stops and every saved charger.
@@ -393,14 +451,17 @@ final class RouteStopService: ObservableObject {
                     // Saved chargers are kept even without food; look it up now that they qualify.
                     if let found = try? await places.searchFood(around: charger.coordinate, radius: walk,
                                                                 categories: taste.categories) {
-                        food = self.food(near: charger, from: found.map(\.mapItem), taste: taste)
+                        food = StopFood.matching(near: charger.mapItem.location, from: found.map(\.mapItem), taste: taste)
                     } else {
                         try Task.checkCancellation()
                         foodIncomplete = true
                     }
                 }
-                stops.append(RouteStop(charger: charger, arrivalMinutes: minutes, arrivalMiles: miles,
-                                       detourMinutes: detour, food: food))
+                stops.append(RouteStop(
+                    charger: charger,
+                    placement: .route(arrivalMinutes: minutes, arrivalMiles: miles, detourMinutes: detour),
+                    food: food
+                ))
             } catch {
                 try Task.checkCancellation()
                 let ns = error as NSError
@@ -428,27 +489,186 @@ final class RouteStopService: ObservableObject {
                                 notice: notices.joined(separator: " "))
     }
 
-    /// Food within the walking limit of a charger, matched to the person's taste, best first.
-    private func food(near charger: ChargerResult, from items: [MKMapItem], taste: FoodTaste) -> [StopFood] {
-        var food: [StopFood] = []
-        for item in items {
-            let meters = charger.mapItem.location.distance(from: item.location)
-            guard meters <= taste.maximumWalkingMeters else { continue }
-            // The same place can come from the food lookup and a liked-restaurant search.
-            if let existing = food.firstIndex(where: {
-                $0.mapItem.location.distance(from: item.location) <= 20
-                    && ($0.name == (item.name ?? "Food option") || item.identifier != nil && $0.mapItem.identifier == item.identifier)
-            }) {
-                let match = taste.match(for: item)
-                if match > food[existing].match {
-                    food[existing] = StopFood(mapItem: food[existing].mapItem, walkingMeters: meters, match: match)
-                }
-                continue
-            }
-            food.append(StopFood(mapItem: item, walkingMeters: meters, match: taste.match(for: item)))
+    /// Chargers in `region` that have food the person would want within a
+    /// walk, best food first. Saved chargers in the region are kept even
+    /// without food.
+    func findNearby(in region: MKCoordinateRegion, areaName: String,
+                    savedChargers: [ChargerResult], taste: FoodTaste) async throws -> NearbyStopResults {
+        progress = "Finding chargers near \(areaName)…"
+        let found = try await AFDCChargerProvider.shared.chargers(in: region)
+        try Task.checkCancellation()
+        let compatible = found.filter { ChargerConnector.allows($0.connectorCodes) }
+        if found.isEmpty {
+            throw RouteFailure.message("No chargers found near \(areaName).")
         }
-        return StopFood.ordered(food)
+        if compatible.isEmpty {
+            throw RouteFailure.message("No chargers near \(areaName) match your connector preferences.")
+        }
+
+        let walk = taste.maximumWalkingMeters
+        let center = CLLocation(latitude: region.center.latitude, longitude: region.center.longitude)
+        var candidates = compatible.map { charger in
+            Candidate(
+                charger: charger,
+                offset: center.distance(from: charger.mapItem.location),
+                isSaved: savedChargers.contains { $0.matches(charger) }
+            )
+        }
+        var notices: [String] = []
+
+        // Restaurants the person likes in this area go first.
+        let searchRegion = MKCoordinateRegion(
+            center: region.center,
+            span: MKCoordinateSpan(
+                latitudeDelta: region.span.latitudeDelta + 2 * walk / 111_000,
+                longitudeDelta: region.span.longitudeDelta
+                    + 2 * walk / (111_000 * max(0.1, cos(region.center.latitude * .pi / 180)))
+            )
+        )
+        for place in taste.savedPlaces where Self.region(searchRegion, contains: place.location.coordinate) {
+            anchor(place.mapItem, in: &candidates, walk: walk)
+        }
+        let chains = Array(taste.savedChainNames.prefix(chainSearchLimit))
+        if taste.savedChainNames.count > chains.count {
+            notices.append("Searched this area for \(chains.count) of your \(taste.savedChainNames.count) saved chains.")
+        }
+        var foodIncomplete = try await searchChains(
+            chains,
+            in: chains.isEmpty ? [] : [searchRegion],
+            where: { _ in true },
+            anchoringIn: &candidates,
+            walk: walk,
+            progressSuffix: "near \(areaName)"
+        )
+
+        let check = try await checkFood(for: &candidates, taste: taste)
+        foodIncomplete = foodIncomplete || check.incomplete
+        if check.totalSpots > check.checkedSpots {
+            notices.append("Food was checked near the \(check.checkedSpots) charging spots closest to the center of the search; \(check.totalSpots - check.checkedSpots) more weren’t checked. Zoom in or move the map and search again to check others.")
+        }
+        let withoutFood = candidates.filter { $0.foodChecked && $0.food.isEmpty && !$0.isSaved }.count
+        if withoutFood > 0 {
+            notices.append(withoutFoodNotice(count: withoutFood, walk: walk))
+        }
+        if foodIncomplete { notices.append("Some food checks didn’t finish, so results may be incomplete.") }
+        notices.append("Charger data: AFDC. U.S. public DC-fast stations; not live availability.")
+        if let warning = AFDCChargerProvider.shared.warning { notices.append(warning) }
+
+        let stops = candidates
+            .filter { !$0.food.isEmpty || $0.isSaved }
+            .map { RouteStop(charger: $0.charger, placement: .nearby(meters: $0.offset), food: $0.food) }
+        return NearbyStopResults(stops: RouteStop.ranked(stops), notice: notices.joined(separator: " "))
     }
+
+    // MARK: - Food checks shared by route and nearby searches
+
+    /// Records a liked restaurant on every candidate charger within a walk of it.
+    private func anchor(_ item: MKMapItem, in candidates: inout [Candidate], walk: CLLocationDistance) {
+        for index in candidates.indices
+        where candidates[index].charger.mapItem.location.distance(from: item.location) <= walk
+            && !candidates[index].anchorFood.contains(where: { $0.location.distance(from: item.location) <= 20 }) {
+            candidates[index].anchorFood.append(item)
+        }
+    }
+
+    /// Searches each region for each saved chain by name and anchors matches
+    /// that pass `accept`. Returns true when a search didn't finish.
+    private func searchChains(
+        _ chains: [String],
+        in regions: [MKCoordinateRegion],
+        where accept: (MKMapItem) -> Bool,
+        anchoringIn candidates: inout [Candidate],
+        walk: CLLocationDistance,
+        progressSuffix: String
+    ) async throws -> Bool {
+        var incomplete = false
+        for chain in chains {
+            progress = "Looking for \(chain) \(progressSuffix)…"
+            for region in regions {
+                try Task.checkCancellation()
+                do {
+                    let found = try await places.searchPlaces(named: chain, in: region)
+                    for place in found
+                    where SavedRestaurantChain.matches(chainName: chain, placeName: place.mapItem.name)
+                        && accept(place.mapItem) {
+                        anchor(place.mapItem, in: &candidates, walk: walk)
+                    }
+                } catch MapSearchFailure.throttled {
+                    return true
+                } catch {
+                    try Task.checkCancellation()
+                    incomplete = true
+                }
+            }
+        }
+        return incomplete
+    }
+
+    /// Looks up food near the candidates. Chargers that share a spot share one
+    /// lookup. Spots with liked restaurants or saved chargers go first, then
+    /// those with the smallest offset.
+    private func checkFood(for candidates: inout [Candidate], taste: FoodTaste) async throws -> FoodCheck {
+        let walk = taste.maximumWalkingMeters
+        let snapshot = candidates
+        func isPriority(_ cluster: [Int]) -> Bool {
+            cluster.contains { !snapshot[$0].anchorFood.isEmpty || snapshot[$0].isSaved }
+        }
+        let clusters = Self.clusters(of: candidates.map(\.charger.coordinate), within: 150)
+            .sorted { lhs, rhs in
+                let lhsPriority = isPriority(lhs), rhsPriority = isPriority(rhs)
+                if lhsPriority != rhsPriority { return lhsPriority }
+                return lhs.map { snapshot[$0].offset }.min()! < rhs.map { snapshot[$0].offset }.min()!
+            }
+        let checkedClusters = clusters.prefix(foodLookupLimit)
+        var check = FoodCheck(checkedSpots: checkedClusters.count, totalSpots: clusters.count)
+        foodLookups: for (index, cluster) in checkedClusters.enumerated() {
+            try Task.checkCancellation()
+            progress = "Checking food near stops \(index + 1) of \(checkedClusters.count)…"
+            // Every member is within 150 m of the first, so this radius covers each one's walk.
+            let center = candidates[cluster[0]].charger.coordinate
+            do {
+                let found = try await places.searchFood(around: center, radius: walk + 150,
+                                                        categories: taste.categories)
+                for member in cluster {
+                    candidates[member].food = StopFood.matching(
+                        near: candidates[member].charger.mapItem.location,
+                        from: found.map(\.mapItem) + candidates[member].anchorFood,
+                        taste: taste
+                    )
+                    candidates[member].foodChecked = true
+                }
+            } catch MapSearchFailure.throttled {
+                check.incomplete = true
+                break foodLookups
+            } catch {
+                try Task.checkCancellation()
+                check.incomplete = true
+            }
+        }
+        // Liked restaurants are known even where the full lookup didn't run.
+        for index in candidates.indices where !candidates[index].foodChecked && !candidates[index].anchorFood.isEmpty {
+            candidates[index].food = StopFood.matching(
+                near: candidates[index].charger.mapItem.location,
+                from: candidates[index].anchorFood,
+                taste: taste
+            )
+        }
+        return check
+    }
+
+    private func withoutFoodNotice(count: Int, walk: CLLocationDistance) -> String {
+        let minutes = Int((walk / FoodPreferenceKeys.walkingMetersPerMinute).rounded())
+        return "\(count) \(count == 1 ? "charger has" : "chargers have") no matching food within a \(minutes)-minute walk and \(count == 1 ? "isn’t" : "aren’t") shown."
+    }
+
+    private static func region(_ region: MKCoordinateRegion, contains coordinate: CLLocationCoordinate2D) -> Bool {
+        var longitudeDifference = abs(coordinate.longitude - region.center.longitude)
+        if longitudeDifference > 180 { longitudeDifference = 360 - longitudeDifference }
+        return abs(coordinate.latitude - region.center.latitude) <= region.span.latitudeDelta / 2
+            && longitudeDifference <= region.span.longitudeDelta / 2
+    }
+
+    // MARK: - Geometry and routing
 
     /// Search regions covering the stop-window part of the route, padded to the corridor.
     private func regions(along geometry: RouteGeometry, from start: Double, to end: Double) -> [MKCoordinateRegion] {

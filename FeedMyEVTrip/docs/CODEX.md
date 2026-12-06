@@ -31,6 +31,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-06: Nearby searches are food-first like route searches: only chargers with wanted food within a walk are shown, led by the restaurant. Junk food is filtered by name through chain groups (fast casual, fast food, coffee, donuts and snacks, gas-station food), each a preference, plus chains the person hides from a restaurant's details.
+
 - 2026-11-07: The app finds restaurants the person likes that happen to have chargers, not chargers that happen to have restaurants. Route results are ranked by food match and lead with the restaurant.
 
 - 2026-11-07: The target stop window defaults to hours and steps by 0.5 hours. Miles remain available. Preference rows in the search drawer edit their setting in place; rows for filters that don't exist yet are plain text.

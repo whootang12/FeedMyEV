@@ -13,6 +13,8 @@ struct FoodPreferencesView: View {
     @AppStorage(FoodPreferenceKeys.includesBakeries)
     private var includesBakeries = true
 
+    private let chainGroups = ChainGroupSettings()
+
     @AppStorage(ChargerConnector.ccs.storageKey)
     private var includesCCS = true
 
@@ -64,6 +66,24 @@ struct FoodPreferencesView: View {
                     Text("Include")
                 } footer: {
                     Text("At least one type must remain selected.")
+                }
+
+                Section {
+                    ForEach(FoodChainGroup.allCases) { group in
+                        Toggle(isOn: chainGroups.binding(for: group)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(group.title)
+                                Text(group.examples)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    NavigationLink("Hidden chains") { HiddenChainsView() }
+                } header: {
+                    Text("Chains")
+                } footer: {
+                    Text("Apple Maps doesn’t label fast food, so these are recognized by name. Chains and places you saved are always included.")
                 }
             }
             .navigationTitle("Preferences")

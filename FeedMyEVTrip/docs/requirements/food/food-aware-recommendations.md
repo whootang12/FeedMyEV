@@ -22,7 +22,7 @@ Before chargers are checked, the search finds the person's saved restaurant loca
 
 ### R4. Order
 
-Each stop's food is ordered saved places, then saved chains, then other food in the selected categories, nearest first within each group. The 10 stops with the best food get driving-time checks. Results are ordered by their best food match, then by increasing detour.
+Each stop's food is ordered saved places, then saved chains, then other food in the selected categories that isn't left out by [food exclusions](food-exclusions.md), nearest first within each group. The 10 stops with the best food get driving-time checks. Results are ordered by their best food match, then by increasing detour.
 
 ### R5. Restaurant-first results
 

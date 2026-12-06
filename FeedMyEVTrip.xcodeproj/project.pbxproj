@@ -24,6 +24,7 @@
 				"docs/requirements/chargers/station-catalog.md",
 				"docs/requirements/food/food-aware-recommendations.md",
 				"docs/requirements/food/food-details.md",
+				"docs/requirements/food/food-exclusions.md",
 				"docs/requirements/food/food-preferences.md",
 				"docs/requirements/food/nearby-food.md",
 				"docs/requirements/food/personalized-food.md",

@@ -4,7 +4,7 @@ Status: Partial
 
 Code: `FeedMyEVTrip/Features/Search/SearchView.swift`, `FeedMyEVTrip/Services/MapSearchService.swift`
 
-For nearby searches, food is loaded after the user selects a charger. Route searches find food first and rank stops by it; see [Food-aware recommendations](food-aware-recommendations.md). Walking time is a straight-line estimate. Real walking routes are specified separately in [Walking routes](walking-routes.md).
+Nearby and route searches find food before showing chargers and rank stops by it; see [Nearby search](../search/nearby-search.md) and [Food-aware recommendations](food-aware-recommendations.md). Selecting a result reuses that food. A food search runs on selection only for a saved charger shown without food. Walking time is a straight-line estimate. Real walking routes are specified separately in [Walking routes](walking-routes.md).
 
 ## Requirements
 
@@ -18,11 +18,11 @@ The search radius in meters is the maximum walking minutes times 80. A returned 
 
 ### R3. Categories
 
-The search uses the categories from [food preferences](food-preferences.md).
+The search uses the categories from [food preferences](food-preferences.md). Places left out by [food exclusions](food-exclusions.md) are removed.
 
 ### R4. Order
 
-Remaining places are ordered by increasing straight-line distance from the charger. When a saved chain matches, [saved restaurants](saved-restaurants.md) moves those places ahead of the others and keeps distance order inside each group.
+Remaining places are ordered saved locations, then saved chains, then other places, by increasing straight-line distance inside each group.
 
 ### R5. Walking estimate
 

@@ -2,7 +2,7 @@
 
 Status: Partial
 
-Code: `FeedMyEVTrip/Models/SavedRestaurantChain.swift`, `FeedMyEVTrip/Models/SavedRestaurantLocation.swift`, `FeedMyEVTrip/Features/Search/FoodDetailsView.swift`, `FeedMyEVTrip/Features/Search/NearbyFoodOrdering.swift`, `FeedMyEVTrip/Features/Saved/SavedStopsView.swift`, `FeedMyEVTrip/Features/Saved/SavedRestaurantLocationDetailsView.swift`
+Code: `FeedMyEVTrip/Models/SavedRestaurantChain.swift`, `FeedMyEVTrip/Models/SavedRestaurantLocation.swift`, `FeedMyEVTrip/Features/Search/FoodDetailsView.swift`, `FeedMyEVTrip/Services/RouteStopService.swift` (`StopFood.matching`), `FeedMyEVTrip/Features/Saved/SavedStopsView.swift`, `FeedMyEVTrip/Features/Saved/SavedRestaurantLocationDetailsView.swift`
 
 Food details can save a restaurant chain and a specific location. A location has one note. The Saved tab lists both. Nearby food puts saved chains first. Route searches rank stops by saved places and chains. Cuisines and a chain-search field are still planned.
 

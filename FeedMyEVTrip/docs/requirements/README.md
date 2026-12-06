@@ -30,6 +30,7 @@ Each feature has its own file. Folders group related features. These notes are t
 ### Food
 
 - [Food preferences](food/food-preferences.md)
+- [Food exclusions](food/food-exclusions.md)
 - [Nearby food](food/nearby-food.md)
 - [Food details](food/food-details.md)
 - [Saved restaurants](food/saved-restaurants.md) — partial

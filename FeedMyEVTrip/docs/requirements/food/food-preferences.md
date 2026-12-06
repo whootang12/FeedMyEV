@@ -4,7 +4,7 @@ Status: Implemented
 
 Code: `FeedMyEVTrip/Models/FoodPreferenceKeys.swift`, `FeedMyEVTrip/Features/Settings/FoodPreferencesView.swift`, `FeedMyEVTrip/Features/Search/SearchView.swift`
 
-Preferences stores how far the user will walk and which food categories to include.
+Preferences stores how far the user will walk and which food categories to include. Chain groups and hidden chains are in [Food exclusions](food-exclusions.md).
 
 ## Requirements
 

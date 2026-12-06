@@ -2,9 +2,9 @@
 
 Status: Implemented
 
-Code: `FeedMyEVTrip/Features/Search/SearchView.swift`, `FeedMyEVTrip/Services/AFDCChargerProvider.swift`
+Code: `FeedMyEVTrip/Features/Search/SearchView.swift`, `FeedMyEVTrip/Services/RouteStopService.swift` (`findNearby`), `FeedMyEVTrip/Services/AFDCChargerProvider.swift`
 
-The map opens with no charger results. **Near a place** searches the local AFDC catalog inside the visible map region, then applies connector preferences.
+The map opens with no charger results. **Near a place** searches the local AFDC catalog inside the visible map region, applies connector preferences, and then checks food before showing anything. Like a route search, it finds places to eat that happen to have a charger within walking distance, not chargers that happen to have food.
 
 ## Requirements
 
@@ -24,9 +24,17 @@ After the region filter, only chargers allowed by [connector preferences](../cha
 
 When the region contains no catalog chargers, the message is “No chargers found near {place}.” When the region contains chargers and every one is removed by connector preferences, the message says none match the connector preferences.
 
-### R5. Result count
+### R5. Food first
 
-When at least one charger remains, the message reports that count.
+Only chargers with food the person would want inside the walking limit are shown, using the categories in [food preferences](../food/food-preferences.md) and the [food exclusions](../food/food-exclusions.md). Saved chargers in the region are shown even without food. When nothing qualifies, the message names the walking limit and the place, and suggests a longer walk, different food preferences, or another area.
+
+### R8. Food lookups
+
+Before food lookups, the search looks for saved restaurant locations in the region and searches by name for up to 4 saved chains, newest first, with the region widened by one walk. Chargers within 150 m of each other share one food lookup. A search makes at most 16 food lookups. Spots with a liked restaurant or a saved charger go first, then those closest to the center of the region. The notice says how many spots weren't checked and suggests zooming in or moving the map, and says how many chargers were left out for having no matching food.
+
+### R9. Results
+
+Results are ordered by their best food match (saved place, then saved chain, then other food), then by distance from the center of the region. Each result leads with its best restaurant, its match, and walking time, then distance, other food, and the charger. Map pins show the restaurant. Tapping a result opens that restaurant over the stop's details.
 
 ### R6. Search this area
 
@@ -46,7 +54,10 @@ Cancelling an in-progress nearby search leaves the previous results in place and
 | TC4 | R3 | Unit | NACS is off and CCS is on | A Tesla-only station is in the region | It is removed |
 | TC5 | R4 | Unit | The region catalog is empty | Nearby search finishes | The message names the place and does not mention connector preferences |
 | TC6 | R4 | Unit | The region has only NACS stations and NACS is off | Nearby search finishes | The message says no chargers match connector preferences |
-| TC7 | R5 | Unit | Three chargers remain after filtering | Nearby search finishes | The message includes the count 3 |
+| TC7 | R5 | Unit | Three chargers remain after connector filtering and only one has matching food within the walk | Nearby search finishes | Only that charger is shown |
+| TC10 | R5 | Unit | A saved charger in the region has no matching food | Nearby search finishes | It is shown and marked as having no matching food |
+| TC11 | R8 | Unit | Twenty charging spots are in the region and one has a saved chain within a walk | Food is checked | The saved-chain spot is checked first and 16 spots are checked in all |
+| TC12 | R9 | Unit | Two stops have only preferred-type food, 3 km and 1 km from the center | Stops are ranked | The 1 km stop is first |
 | TC8 | R6 | Integration | Nearby results are already showing | The map moves and Search this area is used | The list matches the new region and the old list is replaced |
 | TC9 | R7 | Integration | A nearby search is running | The search is cancelled | No error is shown for the cancellation |
 

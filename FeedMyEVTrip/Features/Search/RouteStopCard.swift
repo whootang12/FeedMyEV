@@ -63,8 +63,13 @@ struct RouteStopCard: View {
     }
 
     @ViewBuilder private var metrics: some View {
-        ChargingResultMetric(systemImage: "clock", text: "\(Int(stop.arrivalMinutes.rounded())) min ahead")
-        ChargingResultMetric(systemImage: "arrow.triangle.branch", text: "+\(Int(stop.detourMinutes.rounded(.up))) min detour")
+        switch stop.placement {
+        case let .route(arrivalMinutes, _, detourMinutes):
+            ChargingResultMetric(systemImage: "clock", text: "\(Int(arrivalMinutes.rounded())) min ahead")
+            ChargingResultMetric(systemImage: "arrow.triangle.branch", text: "+\(Int(detourMinutes.rounded(.up))) min detour")
+        case let .nearby(meters):
+            ChargingResultMetric(systemImage: "location", text: "\(RouteStop.milesDescription(meters)) away")
+        }
     }
 
     private var icon: String {
@@ -124,9 +129,7 @@ struct RouteStopCard: View {
     return RouteStopCard(
         stop: RouteStop(
             charger: charger,
-            arrivalMinutes: 94,
-            arrivalMiles: 82,
-            detourMinutes: 5.2,
+            placement: .route(arrivalMinutes: 94, arrivalMiles: 82, detourMinutes: 5.2),
             food: [
                 food("Shake Shack", 320, .savedChain),
                 food("Chipotle", 150, .preferredType),

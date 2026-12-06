@@ -13,18 +13,15 @@ struct SearchView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Query private var savedStops: [SavedStop]
-    @Query private var savedChains: [SavedRestaurantChain]
+    @Query(sort: \SavedRestaurantChain.savedAt, order: .reverse) private var savedChains: [SavedRestaurantChain]
+    @Query private var savedRestaurants: [SavedRestaurantLocation]
     @StateObject private var locationService = LocationService()
     @StateObject private var searchService = MapSearchService()
+    @StateObject private var stopService = RouteStopService()
     @StateObject private var locationCompleter = LocationSearchCompleter()
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes)
     private var maximumWalkingMinutes = 15
-    @AppStorage(FoodPreferenceKeys.includesRestaurants)
-    private var includesRestaurants = true
-    @AppStorage(FoodPreferenceKeys.includesCafes)
-    private var includesCafes = true
-    @AppStorage(FoodPreferenceKeys.includesBakeries)
-    private var includesBakeries = true
+    @AppStorage(HiddenChains.storageKey) private var hiddenChains = ""
     @State private var cameraPosition: MapCameraPosition
     @State private var destination = ""
     @State private var isPlaceSearchPresented = false
@@ -69,6 +66,8 @@ struct SearchView: View {
         }
     }
     @State private var routeResults: RouteStopResults?
+    /// Food-first results for a searched area, when not searching a route.
+    @State private var nearbyResults: NearbyStopResults?
     @State private var resultsTab = ResultsTab.results
     @State private var isResultsStopWindowExpanded = false
     @State private var chargers: [ChargerResult] = []
@@ -136,6 +135,7 @@ struct SearchView: View {
         .onChange(of: isLoadingFood) { _, isLoading in
             if !isLoading { persistChargerNote(chargerNoteDraft) }
         }
+        .onChange(of: hiddenChains) { _, _ in removeHiddenFood() }
         .sheet(item: $selectedFoodDetails) { selection in
             FoodDetailsView(
                 food: selection.mapItem,
@@ -264,9 +264,9 @@ struct SearchView: View {
                             Spacer()
                             drawerCloseButton("Close route", action: closeRoutePlanning)
                         } else if showsNearbyResults {
-                            Text("Nearby Chargers").font(.title3.bold())
+                            Text("Places to Eat").font(.title3.bold())
                             Spacer()
-                            drawerCloseButton("Close nearby chargers", action: closeNearbyResults)
+                            drawerCloseButton("Close nearby results", action: closeNearbyResults)
                         } else if !isEditingSearch, routeResults != nil {
                             Text("Places to Eat").font(.title3.bold())
                             Spacer()
@@ -389,32 +389,17 @@ struct SearchView: View {
                         .background(.background.opacity(0.82), in: RoundedRectangle(cornerRadius: 16))
                     }
 
-                    if isSearching { ProgressView("Finding chargers…") }
+                    if isSearching { ProgressView(stopService.progress) }
                     if let message { Text(message).font(.subheadline).foregroundStyle(.secondary) }
-                    if let routeResults {
-                        ForEach(routeResults.stops) { stop in
-                            RouteStopCard(
-                                stop: stop,
-                                isSavedCharger: isSaved(stop.charger),
-                                maximumWalkingMinutes: maximumWalkingMinutes,
-                                action: { openResult(stop.charger) }
-                            )
-                        }
-                    } else {
-                        ForEach(chargers) { charger in
-                            ChargingResultCard(
-                                name: charger.name,
-                                address: charger.address,
-                                arrival: "Nearby",
-                                detour: "In this area",
-                                foodSummary: "Select to find restaurants within your walking preference",
-                                connectorSummary: charger.metadataSummary ?? "Charging details unavailable",
-                                isSaved: isSaved(charger),
-                                action: { select(charger) }
-                            )
-                        }
+                    ForEach(currentStops) { stop in
+                        RouteStopCard(
+                            stop: stop,
+                            isSavedCharger: isSaved(stop.charger),
+                            maximumWalkingMinutes: maximumWalkingMinutes,
+                            action: { openResult(stop.charger) }
+                        )
                     }
-                    if let notice = routeResults?.notice {
+                    if let notice = routeResults?.notice ?? nearbyResults?.notice {
                         Text(notice).font(.caption).foregroundStyle(.secondary)
                     }
                 case .restaurants:
@@ -552,6 +537,7 @@ struct SearchView: View {
     private func closeRoutePlanning() {
         cancelActiveSearches()
         routeResults = nil
+        nearbyResults = nil
         chargers = []
         selectedCharger = nil
         showsNearbyResults = false
@@ -566,6 +552,7 @@ struct SearchView: View {
         chargers = []
         selectedCharger = nil
         routeResults = nil
+        nearbyResults = nil
         message = nil
         resultsTab = .results
         isResultsStopWindowExpanded = false
@@ -584,6 +571,7 @@ struct SearchView: View {
     private func closeNearbyResults() {
         cancelActiveSearches()
         chargers = []
+        nearbyResults = nil
         selectedCharger = nil
         message = nil
         resultsTab = .results
@@ -635,6 +623,7 @@ struct SearchView: View {
     private func showRouteResults(_ results: RouteStopResults) {
         cancelActiveSearches()
         routeResults = results
+        nearbyResults = nil
         showsNearbyResults = false
         isEditingSearch = false
         hasSearched = true
@@ -710,7 +699,9 @@ struct SearchView: View {
         hasSearched = true
         panelSize = .medium
         routeResults = nil
+        nearbyResults = nil
         isSearching = true
+        stopService.progress = "Finding chargers…"
         message = nil
         chargers = []
         selectedCharger = nil
@@ -778,6 +769,7 @@ struct SearchView: View {
         hasSearched = true
         panelSize = .medium
         routeResults = nil
+        nearbyResults = nil
 
         let region = MKCoordinateRegion(
             center: location.coordinate,
@@ -791,6 +783,7 @@ struct SearchView: View {
         nearbyFood = []
         isShowingStopArea = false
         isSearching = true
+        stopService.progress = "Finding chargers…"
 
         withAnimation(.easeInOut(duration: 0.45)) {
             cameraPosition = .region(region)
@@ -806,25 +799,29 @@ struct SearchView: View {
         }
     }
 
+    /// Chargers in the region with food the person would want nearby, led by
+    /// the food. Food is checked here, before any charger is chosen.
     private func loadChargers(
         in region: MKCoordinateRegion,
         areaName: String
     ) async {
         do {
-            let found = try await AFDCChargerProvider.shared.chargers(in: region)
+            let results = try await stopService.findNearby(
+                in: region,
+                areaName: areaName,
+                savedChargers: savedStops.map { ChargerResult(savedStop: $0) },
+                taste: currentTaste
+            )
             try Task.checkCancellation()
-            chargers = found.filter { ChargerConnector.allows($0.connectorCodes) }
-            message = chargers.isEmpty
-                ? (found.isEmpty
-                    ? "No chargers found near \(areaName)."
-                    : "No chargers near \(areaName) match your connector preferences.")
-                : "Choose one of \(chargers.count) charging stops."
-            if let warning = AFDCChargerProvider.shared.warning {
-                message = (message ?? "") + " " + warning
-            }
+            nearbyResults = results
+            chargers = results.stops.map(\.charger)
+            message = results.stops.isEmpty
+                ? "No food you like is within a \(maximumWalkingMinutes)-minute walk of a charger near \(areaName). Try a longer walk, different food preferences, or another area."
+                : nil
         } catch is CancellationError {
             return
         } catch {
+            guard !Task.isCancelled else { return }
             message = searchMessage(for: error)
         }
     }
@@ -854,22 +851,19 @@ struct SearchView: View {
             return
         }
         foodSearchTask = Task {
-            let maximumWalkingDistance = CLLocationDistance(maximumWalkingMinutes) * FoodPreferenceKeys.walkingMetersPerMinute
+            let taste = currentTaste
 
             do {
                 let places = try await searchService.searchFood(
                     around: charger.coordinate,
-                    radius: maximumWalkingDistance,
-                    categories: selectedFoodCategories
+                    radius: taste.maximumWalkingMeters,
+                    categories: taste.categories
                 )
-                let localResults = NearbyFoodOrdering.sorted(
-                    places.map(\.mapItem).filter {
-                        charger.mapItem.location.distance(from: $0.location)
-                            <= maximumWalkingDistance
-                    },
-                    from: charger.mapItem.location,
-                    savedChains: savedChains
-                )
+                let localResults = StopFood.matching(
+                    near: charger.mapItem.location,
+                    from: places.map(\.mapItem),
+                    taste: taste
+                ).map(\.mapItem)
 
                 guard selectedCharger?.id == selectedID else { return }
                 nearbyFood = localResults
@@ -889,7 +883,33 @@ struct SearchView: View {
     }
 
     private func routeStop(for charger: ChargerResult) -> RouteStop? {
-        routeResults?.stops.first { $0.id == charger.id }
+        currentStops.first { $0.id == charger.id }
+    }
+
+    /// Results from a route search, or from a nearby search.
+    private var currentStops: [RouteStop] {
+        routeResults?.stops ?? nearbyResults?.stops ?? []
+    }
+
+    private var currentTaste: FoodTaste {
+        FoodTaste.current(savedChains: savedChains, savedPlaces: savedRestaurants)
+    }
+
+    /// Takes newly hidden chains out of the results on screen. A stop left
+    /// with no food is removed unless its charger is saved.
+    private func removeHiddenFood() {
+        let exclusions = FoodExclusions.current()
+        let taste = currentTaste
+        func keep(_ food: StopFood) -> Bool {
+            food.match == .savedPlace || !exclusions.isHidden(food.name)
+        }
+        func keepsStop(_ stop: RouteStop) -> Bool { isSaved(stop.charger) }
+        routeResults = routeResults?.keepingFood(where: keep, keepsStop: keepsStop)
+        nearbyResults = nearbyResults?.keepingFood(where: keep, keepsStop: keepsStop)
+        if routeResults != nil || nearbyResults != nil {
+            chargers = currentStops.map(\.charger)
+        }
+        nearbyFood = nearbyFood.filter { taste.match(for: $0) != nil }
     }
 
     /// Opens a result. A route stop opens its best restaurant, over the stop's
@@ -948,12 +968,6 @@ struct SearchView: View {
             cameraPosition = .region(stopAreaRegion)
         }
         isShowingStopArea = true
-    }
-
-    private var selectedFoodCategories: [MKPointOfInterestCategory] {
-        FoodPreferenceKeys.categories(
-            restaurants: includesRestaurants, cafes: includesCafes, bakeries: includesBakeries
-        )
     }
 
     private func openSelectedChargerDirections() {
@@ -1016,6 +1030,7 @@ struct SearchView: View {
         areaSearchTask?.cancel()
         foodSearchTask?.cancel()
         searchService.cancelActiveSearch()
+        stopService.cancel()
     }
 
     private func mergeChargers(
@@ -1034,6 +1049,8 @@ struct SearchView: View {
     private func searchMessage(for error: Error) -> String {
         switch error {
         case let error as AFDCCatalogError:
+            return error.localizedDescription
+        case let error as RouteFailure:
             return error.localizedDescription
         case MapSearchFailure.throttled:
             return "Map search is temporarily limited. Please try again shortly."

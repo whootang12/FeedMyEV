@@ -39,9 +39,6 @@ struct FindMyStopView: View {
     @AppStorage(RouteWindowSettings.upperKey) private var upper = RouteWindowSettings.defaultUpper
     @AppStorage("route.maximumDetour") private var maximumDetour = 20.0
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes) private var maximumWalkingMinutes = 15
-    @AppStorage(FoodPreferenceKeys.includesRestaurants) private var includesRestaurants = true
-    @AppStorage(FoodPreferenceKeys.includesCafes) private var includesCafes = true
-    @AppStorage(FoodPreferenceKeys.includesBakeries) private var includesBakeries = true
     @State private var selectedTab = RouteTab.driving
     @State private var isStopWindowExpanded = false
     @State private var isSearching = false
@@ -251,14 +248,7 @@ struct FindMyStopView: View {
         errorMessage = nil
         let destinationQuery = destination.trimmingCharacters(in: .whitespacesAndNewlines)
         let destinationPlace = resolvedDestination?.name == destinationQuery ? resolvedDestination?.place : nil
-        let taste = FoodTaste(
-            categories: FoodPreferenceKeys.categories(
-                restaurants: includesRestaurants, cafes: includesCafes, bakeries: includesBakeries
-            ),
-            maximumWalkingMeters: Double(maximumWalkingMinutes) * FoodPreferenceKeys.walkingMetersPerMinute,
-            savedChainNames: savedChains.map(\.name),
-            savedPlaces: savedRestaurants.map(FoodTaste.SavedPlace.init)
-        )
+        let taste = FoodTaste.current(savedChains: savedChains, savedPlaces: savedRestaurants)
         searchTask = Task {
             do {
                 let result = try await service.find(

@@ -189,6 +189,7 @@ struct RestaurantPreferencesCard: View {
     @AppStorage(FoodPreferenceKeys.includesBakeries) private var includesBakeries = true
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes) private var maximumWalkingMinutes = 15
     private let values = SearchPreferenceValues()
+    private let chainGroups = ChainGroupSettings()
 
     var body: some View {
         PreferenceCard(title: "Restaurant preferences") {
@@ -204,6 +205,15 @@ struct RestaurantPreferencesCard: View {
                     .disabled(includesBakeries && !includesRestaurants && !includesCafes)
             } label: {
                 PreferenceRowLabel(title: "Food types", value: values.foodTypes, systemImage: "building.2", isEditable: true)
+            }
+            .buttonStyle(.plain)
+            PreferenceDivider()
+            Menu {
+                ForEach(FoodChainGroup.allCases) { group in
+                    Toggle(group.title, isOn: chainGroups.binding(for: group))
+                }
+            } label: {
+                PreferenceRowLabel(title: "Chains", value: chainGroups.summary, systemImage: "storefront", isEditable: true)
             }
             .buttonStyle(.plain)
             if includesWalking {

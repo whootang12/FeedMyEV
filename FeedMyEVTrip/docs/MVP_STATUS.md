@@ -26,7 +26,8 @@ Find a useful EV charging stop along a drive, within a chosen time or distance w
 ### Chargers and food
 
 - Charger selection from map pins or the results list.
-- Nearby restaurant, café, and bakery discovery after selecting a charger.
+- Food-first nearby searches: only chargers with restaurants, cafés, or bakeries the person wants within a walk are shown, led by the food.
+- Chain-group exclusions (fast casual, fast food, coffee, donuts and snacks, gas-station food) and hidden chains.
 - Persistent food-category and maximum-walking-time preferences.
 - Persistent CCS, NACS, and CHAdeMO preferences, applied to nearby and route searches.
 - Food details with available address, phone, website, and links to Apple Maps, Google Maps, and Yelp.
