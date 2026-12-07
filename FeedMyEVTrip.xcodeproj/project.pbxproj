@@ -14,6 +14,7 @@
 		000000000000000000000011 /* Exceptions for "FeedMyEVTrip" folder in "FeedMyEVTrip" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				"docs/TestFlight/WhatToTest.en-US.txt",
 				docs/AGENTS.md,
 				docs/OVERVIEW.md,
 				docs/README.md,

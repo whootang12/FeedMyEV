@@ -35,3 +35,7 @@ swiftc FeedMyEVTrip/Models/AFDCStation.swift FeedMyEVTrip/Models/ChargerConnecto
 ## Data
 
 Station data comes from the Alternative Fuels Data Center. AFDC supplies data as-is. Naming the source does not imply DOE or laboratory endorsement. Terms are on the [download page](https://afdc.energy.gov/data_download).
+
+## TestFlight release notes
+
+Before each requested build, update `FeedMyEVTrip/docs/TestFlight/WhatToTest.en-US.txt` with user-visible changes and focused testing instructions. The root `TestFlight` symlink exposes these notes beside the Xcode project, where Xcode Cloud reads them for TestFlight’s What to Test field. The notes are excluded from the app target. Verify the published notes after the build finishes.

@@ -12,7 +12,7 @@ struct ChargerResult: Identifiable {
     let facilityType: String?
 
     var matchesChargerPreferences: Bool {
-        ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType)
+        ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType, stationName: mapItem.name ?? "")
     }
 
     init(mapItem: MKMapItem, placeIdentifier: String? = nil, afdcStationID: Int? = nil, metadataSummary: String? = nil, connectorCodes: Set<String> = [], facilityType: String? = nil) {

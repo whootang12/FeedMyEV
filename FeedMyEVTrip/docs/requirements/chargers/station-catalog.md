@@ -38,7 +38,7 @@ The catalog is stale 30 days after its download date. A missing date is stale. A
 
 ### R8. Dealership preference
 
-Preferences → Charger locations has **Exclude dealership chargers**, on by default for new and existing installs without an explicit value. It persists across launches and applies to the next nearby or route search. Exclude `facility_type = CAR_DEALER` before food lookups and ranking, including saved chargers matched to catalog metadata. Turning it off restores those chargers subject to the other filters. Saved records are not deleted. Unknown facility types remain eligible; do not infer dealerships from names.
+Preferences → Charger locations has **Exclude dealership chargers**, on by default for new and existing installs without an explicit value. It persists across launches and applies to the next nearby or route search. Exclude `facility_type = CAR_DEALER` before food lookups and ranking, including saved chargers matched to catalog metadata. Turning it off restores those chargers subject to the other filters. Saved records are not deleted. Also infer dealership status from whole-word manufacturer names in the original catalog/saved station name, including aliases such as Chevy and VW. Match case-insensitively and normalize punctuation/underscores to spaces. Tesla and Rivian names alone do not infer a dealership; an explicit CAR_DEALER flag or another manufacturer in the same name still does. Unknown facility types remain eligible only when the name does not match. This derived classification does not overwrite catalog metadata, and the existing toggle controls both sources. Use the original name, not a subsequently resolved Apple Maps display name.
 
 Keep facility types in bundled and downloaded snapshots. Older snapshots without the field must decode, with missing types filled from the bundled catalog by AFDC ID. Catalog eligibility/counts do not change with the preference.
 
@@ -100,3 +100,11 @@ Validation cases:
 Name/distance checks run with `swiftc FeedMyEVTrip/Models/ChargerPlaceMatch.swift Tests/ChargerPlaceMatchChecks.swift -o /tmp/charger-place-checks && /tmp/charger-place-checks`. Live MapKit matching and the Apple Maps handoff require device validation.
 
 2026-12-07 simulator validation: live nearby search at the Sharon address returned AFDC 422960, and resolving its verified Place ID updated charger details to Red E. Captures are in `docs/screenshots/apple-maps-chargers/`. A temporary launch hook invoked the existing search/selection functions because desktop device control timed out; it was removed before committing. Opening the destination URL launched Maps, but first-run setup prevented verifying the place card or live status. Tap-through, saved-stop UI, automatic discovery of other stations, and offline behavior remain manual checks.
+
+### Manufacturer-name dealership checks
+
+- Ford, Chevy, Audi, BMW, Mercedes-Benz, Land Rover, Alfa-Romeo and VW names are excluded with the setting on, including unknown or PUBLIC facility types.
+- Rockford, Oxford, Auditorium, Kiawah and Ramada must not match manufacturer substrings.
+- Tesla Supercharger and Rivian Adventure Network remain eligible unless explicitly dealer-tagged; Toyota / Tesla still matches Toyota.
+- Turning the setting off restores inferred dealerships. Saved candidates follow the same name rule; saved records are not deleted.
+- These name/toggle cases are covered by the standalone catalog checks. Nearby and route UI behavior still needs device validation.
