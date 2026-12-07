@@ -4,12 +4,12 @@ Last updated: 2026-12-06
 
 How the app works today is in the [overview](OVERVIEW.md).
 
-The next two priorities are cuisine preferences and 150 kW+ charging. The third is open.
+The top priorities are food-type accuracy, cuisine preferences and 150 kW+ charging.
 
 **Top priorities**
 
-1. ## Charger food cache\*\* - More aggressive caching strategy to improve result quaity and performance
-2. Cuisine preferences** — choose cuisines you like or want to avoid (for example Thai and Mexican, no burgers), and have results match. This is the only "smarter food" work planned for now. Apple Maps has no cuisine label, so the likely approach is searching Apple Maps by cuisine name ("Thai restaurant") around each charging spot.
+1. **Food-type accuracy** — use reports from Report wrong food type, collected in the [report sheet](https://docs.google.com/spreadsheets/d/13NKNhiEyEvelGsJREVcjPvY86XWqsDQJs4Fq6cuiyEM/edit), to fix the chain and keyword lists.
+2. **Cuisine preferences** — choose cuisines you like or want to avoid (for example Thai and Mexican, no burgers), and have results match. This is the only "smarter food" work planned for now. Apple Maps has no cuisine label, so the likely approach is searching Apple Maps by cuisine name ("Thai restaurant") around each charging spot.
 3. **Fast-charging filter** — show only chargers that can charge at 150 kW or more, and optionally filter by network. The AFDC catalog lists connectors per station, not per stall, so power needs checking.
 
 **Later**
@@ -20,7 +20,7 @@ The next two priorities are cuisine preferences and 150 kW+ charging. The third 
 - Unit tests from the test cases in the requirement docs
 - Road-trip validation on familiar routes: charger coverage, detour accuracy, walking access, throttling and cancellation
 - Type-ahead suggestions for the route starting place
-- The charger food cache and restaurant catalog below
+- The restaurant catalog below
 - Uploads with an App Store Connect API key, so TestFlight builds don't depend on Xcode's sign-in
 
 **Out of scope for now**
@@ -32,35 +32,21 @@ The next two priorities are cuisine preferences and 150 kW+ charging. The third 
 - Accounts, payments, StoreKit and iCloud sync
 - Visit history ("Been here") and advanced saved-stop sorting and filtering
 
-## Charger food cache (proposed)
+## Charger food cache (done)
 
-Remember what each charger's food lookup found, so later searches skip dead spots and spend their 16 lookups where they matter. This works on its own and before any catalog exists.
+Implemented 2026-12-06: a one-day lookup cache in the Caches folder, food lookups that cover every food category so changing types needs no lookup, and a 30-day [charger food index](requirements/search/charger-food-index.md) of place IDs, food types and walking distances that skips dead spots and spends lookups on unknown spots. The index only helps places already searched, so the restaurant catalog is still needed for first searches. Once both exist, catalog counts give the first guess and the index corrects them from fresher Apple Maps results.
 
-**What to store**, per charger, keyed by AFDC station ID, on the device only:
-
-- when it was checked, and the walking limit used
-- counts by food type, for example 3 sit-down, 1 fast casual, 2 fast food, 1 coffee
-- the Apple Maps place IDs (`MKMapItem.Identifier`) found, which Apple allows apps to keep and look up again later
-- whether it was a dead spot, with no food at all within the walk
-
-**How search uses it:**
-
-1. Skip chargers checked recently that had no food.
-2. Rank chargers whose counts fit the current food types first. Turning off fast food demotes a charger with only fast food, with no new lookup.
-3. Spend lookups on chargers that are unknown or stale.
-4. Treat an entry as stale after 30 days, or when the walking limit is raised above the one it was checked with.
-
-**Limits:** Apple allows caching Map Data only temporarily, to improve performance. Counts kept on the device with an expiry fit that; a lasting database shared between users does not. The cache only helps places already searched, so the restaurant catalog is still needed for first searches. Once both exist, catalog counts give the first guess and the cache corrects them from fresher Apple Maps results.
+**Not done:** looking places up again by Apple place ID (`MKMapItemRequest`). One food lookup refreshes every place near a charger in one request, which is cheaper than one request per place.
 
 ## Restaurant catalog (proposed)
 
 A bundled catalog of restaurants near every DC-fast charger would make search instant and remove the 16-spot limit. It would be built from open map data, not Apple Maps.
 
-**Why not cache Apple Maps results:** Apple's developer agreement lets apps cache Apple Maps data only temporarily, to improve performance, and the cache must be deleted after use. A lasting restaurant database built from Apple Maps searches would break those terms. The app's current 7-day cache is already flagged for review against them.
+**Why not cache Apple Maps results:** Apple's developer agreement lets apps cache Apple Maps data only temporarily, to improve performance, and the cache must be deleted after use. A lasting restaurant database built from Apple Maps searches would break those terms. The app now keeps full lookups for one day and only place IDs and food types for 30 days.
 
 **How it would work:**
 
-1. Offline, build the catalog the same way the charger catalog is built: for each DC-fast station in the AFDC data, keep every food place within a 20-minute walk (about 1.6 km).
+1. Offline, build the catalog the same way the charger catalog is built: for each DC-fast station in the AFDC data, keep every food place within a 15-minute walk (about 1.2 km).
 2. Store each place's name, location, food type and cuisine. Open data labels these directly: OpenStreetMap separates restaurant, fast food and café and tags cuisine (pizza, thai, burger); Overture Maps has categories such as pizza restaurant.
 3. Bundle it with the app and refresh it every 30 days with the charger catalog.
 4. Search reads the catalog: no Apple Maps lookups, no rate limits, and every charger checked.
@@ -74,10 +60,8 @@ A bundled catalog of restaurants near every DC-fast charger would make search in
 
 ## Open questions
 
-- [ ] What should the third priority be?
 - [ ] Cuisine: pick from a fixed list of cuisines, or type any cuisine?
 - [ ] Sit-down is the catch-all, so a local counter-service place with an unknown name lands there. Is that acceptable?
 - [ ] Should anyone besides you get the app through TestFlight?
-- [ ] Should the charger food cache come first, since it needs no new data source?
 - [ ] Should the restaurant catalog come before cuisine preferences, since cuisine depends on it?
 - [ ] Which open data source has the best restaurant coverage near rural highway chargers?

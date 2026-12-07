@@ -32,6 +32,28 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-06: Tapping a result's charger row or numbered pin zooms straight to the charger and its food; no View details step in between (this replaces the 2026-10-03 View details flow for results).
+
+- 2026-12-06: Driving detour is a setting (Preferences, search drawer, and stop window) with 3, 5, 10, and 15 minutes; the default is 5.
+
+- 2026-12-06: Each result, in the list and for a selected charger, shows its places to eat as swipeable restaurant cards (next card peeking, “2 of 5 places to eat” with dots), each tappable for details, above the charger. The charger row opens the charger. Charger details must stay reachable right below the cards.
+
+- 2026-12-06: Restaurant details open as a sheet closed with a top-right X, not a Done button; showing them inside the drawer was tried and rejected. Closing returns to where they were opened: the results list for a result card, the charger and its restaurant card for a pin.
+
+- 2026-12-06: Tapping a restaurant on the map (a numbered result pin, or a food pin after View details) previews it in the drawer as the same card the results list uses, with the charger info, instead of opening the full details sheet. Tapping the card opens full details.
+
+- 2026-12-06: Result cards and charger map pins are numbered in list order. A pin the person has opened turns a paler version of its color until the next search.
+
+- 2026-12-06: A restaurant never leads two results. Chargers that share a lead restaurant are folded into one result, which says how many more chargers are within a walk.
+
+- 2026-12-06: The report sheet's web app URL is built into the app from `FeedMyEVTrip/Resources/FoodReportEndpoint.txt`, which is git-ignored. Never commit that URL; the sheet link itself may be in the docs.
+
+- 2026-12-06: The walking limit defaults to 5 minutes, and the choices are 5, 10, and 15 minutes; 20 minutes was removed.
+
+- 2026-12-06: Apple Maps lookups are cached for one day in the Caches folder. Longer-lived memory (the 30-day charger food index) keeps only place IDs, food types and walking distances, never names or addresses, to stay within Apple's temporary-caching terms. Food lookups search every food category and filter locally.
+
+- 2026-12-06: Restaurant details show their food types and how they were decided. Miscategorized places are reported to the person's own Google Sheet through an Apps Script web app whose URL is kept in the Keychain, never committed.
+
 - 2026-12-06: Renamed `CODEX.md` to `AGENTS.md` so every coding agent finds it; Claude Code loads it through the root `CLAUDE.md`, and the Cursor rule that pointed here was removed.
 
 - 2026-12-06: Food preferences have one Food types setting with six types (sit-down restaurants, fast casual, fast food, coffee & cafés, donuts & sweets, gas-station food). It replaces the Restaurants/Cafés/Bakeries toggles and the separate Chains setting. Hidden chains stay a separate list.

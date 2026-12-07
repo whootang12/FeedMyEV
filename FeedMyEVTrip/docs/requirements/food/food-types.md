@@ -26,7 +26,7 @@ A saved location is always included. Otherwise a hidden chain is left out. A sav
 
 ### R5. Search categories
 
-Food lookups always search Apple Maps restaurants, plus cafés when Coffee & cafés is on and bakeries when Donuts & sweets is on.
+Food lookups always search Apple Maps restaurants, cafés, and bakeries together. Places whose types are off are removed afterward, so changing types needs no new lookup.
 
 ### R6. Where it applies
 
@@ -37,7 +37,7 @@ Food types apply to route results, nearby results, and the food list for a selec
 | ID | Covers | Type | Given | When | Then |
 | --- | --- | --- | --- | --- | --- |
 | TC1 | R1 | Unit | No type settings are stored | Exclusions are read | Every type except Sit-down and Fast casual is off |
-| TC2 | R2 | Unit | — | "McDonald’s", "Chick-fil-A", and "In-N-Out Burger" are classified | Each is Fast food |
+| TC2 | R2 | Unit | — | "McDonald’s", "Chick-fil-A", "In-N-Out Burger", "Subway", and "Cook Out" are classified | Each is Fast food |
 | TC3 | R2 | Unit | — | "Sal's Donut Shop" is classified | It is Donuts & sweets |
 | TC4 | R2 | Unit | — | "Subway Diner", "Sonic Sushi Bar", and "Olive Garden", labeled restaurants, are classified | Each is Sit-down |
 | TC5 | R2 | Unit | — | "Dunkin’" is classified | It is Coffee & cafés and Donuts & sweets |
@@ -46,5 +46,5 @@ Food types apply to route results, nearby results, and the food list for a selec
 | TC8 | R4 | Unit | Coffee & cafés is off and Starbucks is a saved chain | A Starbucks is matched | It is a saved-chain match |
 | TC9 | R4 | Unit | A chain is hidden and one of its locations is saved | That location is matched | It is a saved-place match |
 | TC10 | R4 | Unit | Coffee & cafés is on and Donuts & sweets is off | A Dunkin’ is matched | It is left out |
-| TC11 | R5 | Unit | Coffee & cafés is off and Donuts & sweets is on | Search categories are built | They are restaurant and bakery |
+| TC11 | R5 | Unit | Coffee & cafés is off | A food lookup is made | It searches restaurants, cafés, and bakeries, and cafés are removed from the results |
 | TC12 | R3 | Integration | Nearby results show a stop whose only food is a chain | That chain is hidden from its details | The stop leaves the results without a new search |

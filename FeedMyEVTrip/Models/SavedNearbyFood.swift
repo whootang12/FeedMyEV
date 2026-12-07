@@ -9,6 +9,8 @@ struct SavedNearbyFood: Codable, Equatable, Identifiable {
     var phoneNumber: String?
     var website: String?
     var mapItemIdentifier: String?
+    /// Apple Maps' label (restaurant, café, bakery), kept so details can show food types.
+    var category: String?
 
     var id: String {
         "\(name)|\(latitude)|\(longitude)"
@@ -21,7 +23,8 @@ struct SavedNearbyFood: Codable, Equatable, Identifiable {
         longitude: Double,
         phoneNumber: String? = nil,
         website: String? = nil,
-        mapItemIdentifier: String? = nil
+        mapItemIdentifier: String? = nil,
+        category: String? = nil
     ) {
         self.name = name
         self.address = address
@@ -30,6 +33,7 @@ struct SavedNearbyFood: Codable, Equatable, Identifiable {
         self.phoneNumber = phoneNumber
         self.website = website
         self.mapItemIdentifier = mapItemIdentifier
+        self.category = category
     }
 
     init?(mapItem: MKMapItem) {
@@ -45,6 +49,7 @@ struct SavedNearbyFood: Codable, Equatable, Identifiable {
         phoneNumber = mapItem.phoneNumber
         website = mapItem.url?.absoluteString
         mapItemIdentifier = mapItem.identifier?.rawValue
+        category = mapItem.pointOfInterestCategory?.rawValue
     }
 
     var mapItem: MKMapItem {
@@ -55,6 +60,7 @@ struct SavedNearbyFood: Codable, Equatable, Identifiable {
         item.name = name
         item.phoneNumber = phoneNumber
         item.url = website.flatMap(URL.init(string:))
+        item.pointOfInterestCategory = category.map(MKPointOfInterestCategory.init(rawValue:))
         return item
     }
 

@@ -18,7 +18,7 @@ The search radius in meters is the maximum walking minutes times 80. A returned 
 
 ### R3. Categories
 
-The search uses the Apple Maps categories for the food types that are on, and places whose type is off are removed, as specified in [food types](food-types.md).
+The search covers Apple Maps restaurants, cafés, and bakeries, and places whose type is off are removed, as specified in [food types](food-types.md).
 
 ### R4. Order
 

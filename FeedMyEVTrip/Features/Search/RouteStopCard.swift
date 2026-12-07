@@ -1,65 +1,115 @@
 import MapKit
 import SwiftUI
 
-/// A route result led by the place to eat, with the charger as how you get there.
-struct RouteStopCard: View {
-    let stop: RouteStop
-    let isSavedCharger: Bool
-    let maximumWalkingMinutes: Int
-    let action: () -> Void
+/// A result's number, shared by its card and its map pins. Color shows the
+/// match: yellow for saved food, orange for other food, purple for a saved
+/// charger without food, green otherwise. A seen result is drawn paler.
+struct ResultNumberBadge: View {
+    let number: Int
+    let color: Color
+    var isSeen = false
+    var size: CGFloat = 26
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 11) {
-                HStack(alignment: .top) {
-                    Image(systemName: icon)
-                        .foregroundStyle(iconColor)
-                        .frame(width: 22)
+        Text("\(number)")
+            .font(.system(size: size * 0.5, weight: .bold).monospacedDigit())
+            .minimumScaleFactor(0.6)
+            .lineLimit(1)
+            .foregroundStyle(textColor)
+            .frame(width: size, height: size)
+            .background {
+                // Seen: the same color, paled, so it recedes without looking different in kind.
+                Circle().fill(.white)
+                Circle().fill(color.opacity(isSeen ? 0.4 : 1))
+            }
+            .overlay(Circle().strokeBorder(.black.opacity(isSeen ? 0.3 : 0.7), lineWidth: 1.5))
+    }
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(stop.bestFood?.name ?? stop.charger.name)
-                            .font(.headline)
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+    /// Yellow and pale fills need dark text to stay readable.
+    private var textColor: Color {
+        if color == .yellow { return .black.opacity(isSeen ? 0.6 : 1) }
+        return isSeen ? .black.opacity(0.6) : .white
+    }
 
-                    Spacer()
+    static func color(for stop: RouteStop?, isSavedCharger: Bool) -> Color {
+        switch stop?.bestFood?.match {
+        case .savedPlace, .savedChain: .yellow
+        case .preferredType: .orange
+        case nil: isSavedCharger ? .purple : .green
+        }
+    }
+}
 
-                    Image(systemName: "chevron.right")
-                        .foregroundStyle(.tertiary)
+/// A result: its places to eat as swipeable cards, then the charger they're
+/// a walk from. Tapping a restaurant card opens that restaurant; tapping the
+/// charger opens the charger with its food.
+struct RouteStopCard: View {
+    let stop: RouteStop
+    var number: Int?
+    let isSavedCharger: Bool
+    let maximumWalkingMinutes: Int
+    let onOpenFood: (StopFood) -> Void
+    let onOpenCharger: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                if let number {
+                    ResultNumberBadge(
+                        number: number,
+                        color: ResultNumberBadge.color(for: stop, isSavedCharger: isSavedCharger),
+                        size: 24
+                    )
                 }
-
                 ViewThatFits {
                     HStack(spacing: 8) { metrics }
                     VStack(alignment: .leading, spacing: 7) { metrics }
                 }
-
-                if let otherFood {
-                    Label(otherFood, systemImage: "fork.knife")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Label {
-                        Text(stop.charger.name)
-                    } icon: {
-                        Image(systemName: isSavedCharger ? "bookmark.fill" : "bolt.fill")
-                            .foregroundStyle(isSavedCharger ? .purple : .green)
-                    }
-                    .font(.caption.weight(.medium))
-                    if let metadata = stop.charger.metadataSummary {
-                        Text(metadata)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                Spacer(minLength: 0)
             }
-            .padding(14)
-            .background(.background.opacity(0.86), in: RoundedRectangle(cornerRadius: 16))
+
+            if stop.food.isEmpty {
+                Text("No matching food within a \(maximumWalkingMinutes)-minute walk")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                FoodCarousel(foods: stop.food, onOpen: onOpenFood)
+            }
+
+            Button(action: onOpenCharger) {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label {
+                            Text(stop.charger.name)
+                        } icon: {
+                            Image(systemName: isSavedCharger ? "bookmark.fill" : "bolt.fill")
+                                .foregroundStyle(isSavedCharger ? .purple : .green)
+                        }
+                        .font(.caption.weight(.medium))
+                        if let metadata = stop.charger.metadataSummary {
+                            Text(metadata)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        if !stop.otherChargers.isEmpty {
+                            let count = stop.otherChargers.count
+                            Text("\(count) more \(count == 1 ? "charger" : "chargers") within a walk of this restaurant")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the charger and its food")
         }
-        .buttonStyle(.plain)
+        .padding(14)
+        .background(.background.opacity(0.86), in: RoundedRectangle(cornerRadius: 16))
     }
 
     @ViewBuilder private var metrics: some View {
@@ -70,45 +120,6 @@ struct RouteStopCard: View {
         case let .nearby(meters):
             ChargingResultMetric(systemImage: "location", text: "\(RouteStop.milesDescription(meters)) away")
         }
-    }
-
-    private var icon: String {
-        switch stop.bestFood?.match {
-        case .savedPlace, .savedChain: "star.fill"
-        case .preferredType: "fork.knife"
-        case nil: "bolt.fill"
-        }
-    }
-
-    private var iconColor: Color {
-        switch stop.bestFood?.match {
-        case .savedPlace, .savedChain: .yellow
-        case .preferredType: .orange
-        case nil: .green
-        }
-    }
-
-    private var subtitle: String {
-        guard let food = stop.bestFood else {
-            return "No matching food within a \(maximumWalkingMinutes)-minute walk"
-        }
-        let walk = "\(food.walkingMinutes) min walk from the charger"
-        switch food.match {
-        case .savedPlace: return "Saved place · \(walk)"
-        case .savedChain: return "Saved chain · \(walk)"
-        case .preferredType: return walk.prefix(1).uppercased() + walk.dropFirst()
-        }
-    }
-
-    /// Other places at this stop, by name, skipping repeats of the same chain.
-    private var otherFood: String? {
-        var names: [String] = []
-        for food in stop.food.dropFirst() where food.name != stop.bestFood?.name && !names.contains(food.name) {
-            names.append(food.name)
-        }
-        guard !names.isEmpty else { return nil }
-        let shown = names.prefix(2).joined(separator: ", ")
-        return names.count > 2 ? "Also \(shown), and \(names.count - 2) more" : "Also \(shown)"
     }
 }
 
@@ -139,7 +150,8 @@ struct RouteStopCard: View {
         ),
         isSavedCharger: false,
         maximumWalkingMinutes: 15,
-        action: {}
+        onOpenFood: { _ in },
+        onOpenCharger: {}
     )
     .padding()
     .background(Color(uiColor: .systemGroupedBackground))

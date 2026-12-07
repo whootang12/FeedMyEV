@@ -23,14 +23,44 @@ struct FoodDetailsView: View {
 
     @State private var noteDraft = ""
     @State private var isSyncingNote = false
+    @State private var isReporting = false
 
     var body: some View {
         NavigationStack {
+            details
+                .navigationTitle(food.name ?? "Food details")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(role: .close) { dismiss() }
+                    }
+                }
+        }
+    }
+
+    private var details: some View {
             List {
                 Section {
                     Label(distanceAndWalk, systemImage: "figure.walk")
 
                     Label(address, systemImage: "mappin.and.ellipse")
+
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(foodTypesText)
+                            Text(foodTypeSource)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "fork.knife")
+                    }
+
+                    Button {
+                        isReporting = true
+                    } label: {
+                        Label("Report wrong food type", systemImage: "exclamationmark.bubble")
+                    }
 
                     if let phoneNumber = food.phoneNumber {
                         Link(destination: phoneURL(phoneNumber)) {
@@ -111,12 +141,12 @@ struct FoodDetailsView: View {
                     }
                 }
             }
-            .navigationTitle(food.name ?? "Food details")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+            .sheet(isPresented: $isReporting) {
+                ReportFoodTypeView(
+                    food: food,
+                    appTypes: foodClassification.types,
+                    recognizedBy: foodTypeSource
+                )
             }
             .onAppear {
                 replaceNoteDraft(matchingLocation()?.note ?? "")
@@ -128,6 +158,28 @@ struct FoodDetailsView: View {
                 }
                 persistLocationNote(newValue)
             }
+    }
+
+    private var foodClassification: (types: [FoodType], source: FoodType.ClassificationSource) {
+        FoodType.classification(ofName: food.name, category: food.pointOfInterestCategory)
+    }
+
+    /// The matched types by name; a type turned off in Preferences is marked,
+    /// since a saved chain or location can still show it.
+    private var foodTypesText: String {
+        let excluded = FoodExclusions.current().excludedTypes
+        return foodClassification.types
+            .map { excluded.contains($0) ? "\($0.title) (off)" : $0.title }
+            .joined(separator: ", ")
+    }
+
+    private var foodTypeSource: String {
+        switch foodClassification.source {
+        case .name: "Recognized by name"
+        case .appleMapsCategory(.cafe): "Apple Maps lists it as a café"
+        case .appleMapsCategory(.bakery): "Apple Maps lists it as a bakery"
+        case .appleMapsCategory: "From its Apple Maps category"
+        case .unrecognized: "Name not recognized, so it counts as sit-down"
         }
     }
 

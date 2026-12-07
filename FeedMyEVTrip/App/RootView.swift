@@ -20,6 +20,8 @@ struct RootView: View {
                     Label("Preferences", systemImage: "slider.horizontal.3")
                 }
         }
+        // Send food-type reports that couldn't be sent earlier.
+        .task { await FoodTypeReportService.shared.sendPending() }
     }
 }
 

@@ -719,7 +719,7 @@ private struct NavigationRouteContent: View {
     @State private var rangeUnit = RangeUnit.miles
     @State private var rangeStart = 100.0
     @State private var rangeEnd = 150.0
-    @State private var walkingMinutes = 10
+    @State private var walkingMinutes = FoodPreferenceKeys.defaultWalkingMinutes
     @State private var isStopWindowExpanded = false
 
     var body: some View {
@@ -850,7 +850,7 @@ private struct NavigationRouteContent: View {
             Text("How far are you willing to walk?")
                 .font(.headline)
             Picker("Maximum walking time", selection: $walkingMinutes) {
-                ForEach([5, 10, 15, 20], id: \.self) { minutes in
+                ForEach(FoodPreferenceKeys.walkingMinuteChoices, id: \.self) { minutes in
                     Text("\(minutes) min").tag(minutes)
                 }
             }
@@ -1266,7 +1266,7 @@ private struct ChargerResultsTabs: View {
 }
 
 private struct SelectedRestaurantPreferences: View {
-    @State private var walkingMinutes = 10
+    @State private var walkingMinutes = FoodPreferenceKeys.defaultWalkingMinutes
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -1291,7 +1291,7 @@ private struct SelectedRestaurantPreferences: View {
                 Text("Maximum walking time")
                     .font(.headline)
                 Picker("Maximum walking time", selection: $walkingMinutes) {
-                    ForEach([5, 10, 15, 20], id: \.self) { minutes in
+                    ForEach(FoodPreferenceKeys.walkingMinuteChoices, id: \.self) { minutes in
                         Text("\(minutes) min").tag(minutes)
                     }
                 }

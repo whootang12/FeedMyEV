@@ -30,7 +30,7 @@ Only chargers with food the person would want inside the walking limit are shown
 
 ### R8. Food lookups
 
-Before food lookups, the search looks for saved restaurant locations in the region and searches by name for up to 4 saved chains, newest first, with the region widened by one walk. Chargers within 150 m of each other share one food lookup. A search makes at most 16 food lookups. Spots with a liked restaurant or a saved charger go first, then those closest to the center of the region. The notice says how many spots weren't checked and suggests zooming in or moving the map, and says how many chargers were left out for having no matching food.
+Before food lookups, the search looks for saved restaurant locations in the region and searches by name for up to 4 saved chains, newest first, with the region widened by one walk. Chargers within 150 m of each other share one food lookup. A search makes at most 16 food lookups to Apple Maps; spots in the one-day lookup cache don't count. Spots with a liked restaurant or a saved charger go first, then those closest to the center of the region, with the [charger food index](charger-food-index.md) skipping known dead spots and moving spots with only unwanted food last. The notice says how many spots weren't checked and suggests zooming in or moving the map, and says how many chargers were left out for having no matching food.
 
 ### R9. Results
 

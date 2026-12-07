@@ -34,7 +34,7 @@ Both follow the same steps:
 
 1. Find DC-fast chargers in the area that have one of your connectors.
 2. Look for your saved restaurant locations and saved chains nearby.
-3. Check food within your walking limit of each charging spot, leaving out food types you turned off and chains you hid. Up to 16 spots are checked per search, to stay inside Apple Maps limits.
+3. Check food within your walking limit of each charging spot, leaving out food types you turned off and chains you hid. Up to 16 spots are looked up in Apple Maps per search, to stay inside its limits. Spots looked up in the last day don't count, and spots the app remembers as having no food within the walk are skipped.
 4. Drop chargers with no food you'd want. Saved chargers stay, marked as having no matching food.
 5. Route search only: check real driving time and detour for the 10 best food stops.
 6. Rank results: saved places, then saved chains, then other food. Ties go to the smaller detour, or the stop nearer the center of a nearby search.
@@ -45,8 +45,9 @@ Each result leads with its best restaurant and the walk to it, then arrival time
 
 | Area | What it does today |
 | --- | --- |
-| Food-first results | Route and nearby searches show only chargers with food you'd want, led by the restaurant. Map pins show the restaurant. |
-| Food preferences | Walking limit of 5, 10, 15 or 20 minutes (straight-line estimate). Food types to include. Hidden chains. |
+| Food-first results | Route and nearby searches show only chargers with food you'd want, led by the restaurant. Results are numbered, and each charger's map pin shows its result's number; pins you've opened turn paler. |
+| Food preferences | Walking limit of 5 (default), 10 or 15 minutes (straight-line estimate). Food types to include. Hidden chains. |
+| Driving detour | The most extra driving a route stop may add: 3, 5 (default), 10 or 15 minutes. In Preferences and the search drawer. |
 | Saved restaurants | Save a whole chain or one location, with a note per location. Saved ones rank first and are never filtered out. |
 | Chargers | Bundled federal AFDC catalog of U.S. public DC-fast stations, refreshed every 30 days. Filter by CCS, NACS and CHAdeMO. |
 | Route search | Stop window in hours or miles, a detour limit, and real driving times for the top candidates. |
@@ -77,6 +78,8 @@ Apple Maps only labels food as restaurant, café or bakery, with no fast-food or
 
 A saved location always shows, and a saved chain shows even if its food type is off. A hidden chain never shows. Hide a chain from a restaurant's details; un-hide it in Preferences.
 
+A restaurant's details list its food types and how they were decided: by name, by Apple Maps' café or bakery label, or as sit-down because the name wasn't recognized. Report wrong food type sends the place, the suggested types and a reason to a Google Sheet you set up in Preferences → Food Type Reports.
+
 ## Current limitations
 
 - Chargers are filtered by connector, not verified charging power.
@@ -85,5 +88,5 @@ A saved location always shows, and a saved chain shows even if its food type is 
 - Detours exclude charging and meal time. The stop-window highlight on the map is approximate.
 - Saved charger food names are a snapshot from when the charger was saved.
 - A saved chain matches only the exact place name (ignoring case): a saved "Wawa" does not match "Wawa #12".
-- Apple place lookups are cached on the device for seven days; that retention still needs checking against Apple's terms.
+- Apple place lookups are cached on the device for one day. For 30 days the app also remembers, per charger, only Apple place IDs, food types and walking distances, without names or addresses. Apple doesn't explicitly allow storing place IDs, so that is a judgment call.
 - Real road-trip validation is still outstanding. The app builds and the route-math checks pass, but search coverage and on-road use are untested.

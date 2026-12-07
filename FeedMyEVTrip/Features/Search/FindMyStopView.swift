@@ -37,8 +37,8 @@ struct FindMyStopView: View {
     @AppStorage(RouteWindowSettings.unitKey) private var unit = RouteWindowSettings.defaultUnit
     @AppStorage(RouteWindowSettings.lowerKey) private var lower = RouteWindowSettings.defaultLower
     @AppStorage(RouteWindowSettings.upperKey) private var upper = RouteWindowSettings.defaultUpper
-    @AppStorage("route.maximumDetour") private var maximumDetour = 20.0
-    @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes) private var maximumWalkingMinutes = 15
+    @AppStorage(DrivingDetour.storageKey) private var maximumDetour = DrivingDetour.defaultMinutes
+    @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes) private var maximumWalkingMinutes = FoodPreferenceKeys.defaultWalkingMinutes
     @State private var selectedTab = RouteTab.driving
     @State private var isStopWindowExpanded = false
     @State private var isSearching = false
@@ -156,9 +156,9 @@ struct FindMyStopView: View {
                     rangeRow(title: "From", value: $lower)
                     rangeRow(title: "To", value: $upper)
 
-                    Picker("Maximum added detour", selection: $maximumDetour) {
-                        ForEach([10.0, 20.0, 30.0, 45.0], id: \.self) { value in
-                            Text("\(Int(value)) minutes").tag(value)
+                    Picker("Driving detour", selection: $maximumDetour) {
+                        ForEach(DrivingDetour.choices, id: \.self) { value in
+                            Text(DrivingDetour.title(value)).tag(value)
                         }
                     }
                 }
@@ -181,7 +181,7 @@ struct FindMyStopView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("How far are you willing to walk?").font(.headline)
             Picker("Maximum walking time", selection: $maximumWalkingMinutes) {
-                ForEach([5, 10, 15, 20], id: \.self) { minutes in
+                ForEach(FoodPreferenceKeys.walkingMinuteChoices, id: \.self) { minutes in
                     Text("\(minutes) min").tag(minutes)
                 }
             }

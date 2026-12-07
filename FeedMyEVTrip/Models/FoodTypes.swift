@@ -49,11 +49,11 @@ enum FoodType: String, CaseIterable, Identifiable {
         case .fastCasual:
             ["chipotle", "sweetgreen", "panera", "=cava", "qdoba", "moes southwest grill",
              "noodles and company", "potbelly", "jersey mikes", "jimmy johns", "firehouse subs",
-             "=subway", "shake shack", "five guys", "=cosi", "chopt", "honeygrow", "just salad",
+             "shake shack", "five guys", "=cosi", "chopt", "honeygrow", "just salad",
              "=dig", "dig inn", "mod pizza", "blaze pizza", "pieology", "and pizza", "zoes kitchen",
              "garbanzo", "pei wei", "corner bakery", "cafe rio", "costa vida", "=salata", "first watch"]
         case .fastFood:
-            ["mcdonalds", "burger king", "wendys", "taco bell", "kfc", "kentucky fried chicken",
+            ["mcdonalds", "=subway", "cook out", "cookout", "burger king", "wendys", "taco bell", "kfc", "kentucky fried chicken",
              "popeyes", "arbys", "=sonic", "sonic drive in", "jack in the box", "carls jr", "hardees", "white castle",
              "checkers", "rallys", "del taco", "chick fil a", "bojangles", "churchs",
              "raising canes", "zaxbys", "culvers", "whataburger", "in n out", "long john silvers",
@@ -106,24 +106,28 @@ enum FoodType: String, CaseIterable, Identifiable {
     /// Apple Maps' label does: cafés are coffee, bakeries are sweets, and
     /// everything else is sit-down.
     static func types(ofName placeName: String?, category: MKPointOfInterestCategory?) -> [FoodType] {
-        let name = FoodExclusions.normalized(placeName ?? "")
-        let named = name.isEmpty ? [] : allCases.filter { $0.matches(normalizedName: name) }
-        if !named.isEmpty { return named }
-        switch category {
-        case .cafe: return [.coffee]
-        case .bakery: return [.donutsAndSnacks]
-        default: return [.sitDown]
-        }
+        classification(ofName: placeName, category: category).types
     }
 
-    /// The Apple Maps categories to search when `excluded` types are off.
-    /// Restaurants are always searched, since chains of every type are labeled
-    /// restaurants; cafés and bakeries only when their types are on.
-    static func searchCategories(excluding excluded: [FoodType]) -> [MKPointOfInterestCategory] {
-        var categories: [MKPointOfInterestCategory] = [.restaurant]
-        if !excluded.contains(.coffee) { categories.append(.cafe) }
-        if !excluded.contains(.donutsAndSnacks) { categories.append(.bakery) }
-        return categories
+    /// How a place was sorted into types, so details can explain it.
+    enum ClassificationSource: Equatable {
+        case name
+        case appleMapsCategory(MKPointOfInterestCategory)
+        case unrecognized
+    }
+
+    static func classification(
+        ofName placeName: String?,
+        category: MKPointOfInterestCategory?
+    ) -> (types: [FoodType], source: ClassificationSource) {
+        let name = FoodExclusions.normalized(placeName ?? "")
+        let named = name.isEmpty ? [] : allCases.filter { $0.matches(normalizedName: name) }
+        if !named.isEmpty { return (named, .name) }
+        switch category {
+        case .cafe: return ([.coffee], .appleMapsCategory(.cafe))
+        case .bakery: return ([.donutsAndSnacks], .appleMapsCategory(.bakery))
+        default: return ([.sitDown], .unrecognized)
+        }
     }
 }
 

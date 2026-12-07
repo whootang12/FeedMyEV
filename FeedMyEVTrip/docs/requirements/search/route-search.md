@@ -34,7 +34,7 @@ Saved chargers skip the corridor filter and the 12-candidate cap. Each is replac
 
 ### R7. Detour
 
-Detour minutes are the driving time from the origin to the charger plus the charger to the destination, minus the direct trip, divided by 60, and never below 0. A stop is kept only when that value is at most the maximum detour. Detours do not include charging or meal time.
+Detour minutes are the driving time from the origin to the charger plus the charger to the destination, minus the direct trip, divided by 60, and never below 0. A stop is kept only when that value is at most the Driving detour setting. Its choices are 3, 5, 10, and 15 minutes, and the default is 5. It can be changed in Preferences, in the search drawer's Charging needs, and in the route's stop window. A stored value that is no longer a choice, such as the former 20, 30, or 45 minutes, becomes 15 at launch; the earlier 10 is kept. Detours do not include charging or meal time.
 
 ### R8. Order and notice
 
@@ -65,6 +65,8 @@ The route shows a start marker, a destination marker, and a highlighted segment 
 | TC15 | R8 | Unit | Accepted detours are 12, 4, and 9 minutes | Results are returned | Order is 4, 9, 12 |
 | TC16 | R8 | Integration | One driving request is throttled | Route search runs | The search fails with the throttled error and does not return a partial list as success |
 | TC17 | R9 | Integration | A route search succeeds | The map is shown | Start, destination, and the window highlight are visible, and listed stops match the calculated window |
+| TC18 | R7 | Unit | No detour is stored | The setting is read | It is 5 minutes |
+| TC19 | R7 | Unit | The stored detour is 30 | The app launches | It is 15 |
 
 ## Later unit-test notes
 

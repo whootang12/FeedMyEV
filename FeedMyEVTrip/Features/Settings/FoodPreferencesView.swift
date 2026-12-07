@@ -2,7 +2,10 @@ import SwiftUI
 
 struct FoodPreferencesView: View {
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes)
-    private var maximumWalkingMinutes = 15
+    private var maximumWalkingMinutes = FoodPreferenceKeys.defaultWalkingMinutes
+
+    @AppStorage(DrivingDetour.storageKey)
+    private var maximumDetour = DrivingDetour.defaultMinutes
 
     private let foodTypes = FoodTypeSettings()
 
@@ -35,15 +38,22 @@ struct FoodPreferencesView: View {
                 }
                 Section {
                     Picker("Maximum walk", selection: $maximumWalkingMinutes) {
-                        Text("5 minutes").tag(5)
-                        Text("10 minutes").tag(10)
-                        Text("15 minutes").tag(15)
-                        Text("20 minutes").tag(20)
+                        ForEach(FoodPreferenceKeys.walkingMinuteChoices, id: \.self) { Text("\($0) minutes").tag($0) }
                     }
                 } header: {
                     Text("Walking distance")
                 } footer: {
                     Text("Walking times are initial estimates based on straight-line distance.")
+                }
+
+                Section {
+                    Picker("Driving detour", selection: $maximumDetour) {
+                        ForEach(DrivingDetour.choices, id: \.self) { Text(DrivingDetour.title($0)).tag($0) }
+                    }
+                } header: {
+                    Text("Route stops")
+                } footer: {
+                    Text("The most extra driving time a stop may add to your trip, not counting charging or meal time.")
                 }
 
                 Section {
@@ -59,6 +69,7 @@ struct FoodPreferencesView: View {
                         .disabled(foodTypes.isLastIncluded(type))
                     }
                     NavigationLink("Hidden chains") { HiddenChainsView() }
+                    NavigationLink("Food Type Reports") { FoodTypeReportsView() }
                 } header: {
                     Text("Food types")
                 } footer: {

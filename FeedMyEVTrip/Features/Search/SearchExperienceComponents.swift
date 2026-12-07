@@ -182,7 +182,7 @@ struct SearchPreferenceSections: View {
 struct RestaurantPreferencesCard: View {
     var includesWalking = true
 
-    @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes) private var maximumWalkingMinutes = 15
+    @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes) private var maximumWalkingMinutes = FoodPreferenceKeys.defaultWalkingMinutes
     private let values = SearchPreferenceValues()
     private let foodTypes = FoodTypeSettings()
 
@@ -204,7 +204,7 @@ struct RestaurantPreferencesCard: View {
                 PreferenceDivider()
                 Menu {
                     Picker("Maximum walk", selection: $maximumWalkingMinutes) {
-                        ForEach([5, 10, 15, 20], id: \.self) { Text("\($0) minutes").tag($0) }
+                        ForEach(FoodPreferenceKeys.walkingMinuteChoices, id: \.self) { Text("\($0) minutes").tag($0) }
                     }
                 } label: {
                     PreferenceRowLabel(
@@ -225,10 +225,25 @@ struct ChargingPreferencesCard: View {
     @AppStorage(ChargerConnector.ccs.storageKey) private var includesCCS = true
     @AppStorage(ChargerConnector.nacs.storageKey) private var includesNACS = true
     @AppStorage(ChargerConnector.chademo.storageKey) private var includesCHAdeMO = true
+    @AppStorage(DrivingDetour.storageKey) private var maximumDetour = DrivingDetour.defaultMinutes
     private let values = SearchPreferenceValues()
 
     var body: some View {
         PreferenceCard(title: "Charging needs") {
+            Menu {
+                Picker("Driving detour", selection: $maximumDetour) {
+                    ForEach(DrivingDetour.choices, id: \.self) { Text(DrivingDetour.title($0)).tag($0) }
+                }
+            } label: {
+                PreferenceRowLabel(
+                    title: "Driving detour",
+                    value: DrivingDetour.title(maximumDetour),
+                    systemImage: "arrow.triangle.branch",
+                    isEditable: true
+                )
+            }
+            .buttonStyle(.plain)
+            PreferenceDivider()
             Menu {
                 // At least one connector stays selected, as in Preferences.
                 Toggle(ChargerConnector.ccs.title, isOn: $includesCCS)

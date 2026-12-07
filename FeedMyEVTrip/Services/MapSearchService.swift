@@ -94,24 +94,31 @@ final class MapSearchService: ObservableObject {
         var entries: [CacheEntry]
     }
 
-    private let cacheLifetime: TimeInterval = 7 * 24 * 60 * 60
-    private let cacheDefaultsKey = "MapSearchService.cache.v1"
-    private let maximumCacheEntries = 100
-    private var cacheEntries: [CacheEntry]
+    /// Apple allows Map Data to be cached only temporarily, to improve
+    /// performance, so full lookups are kept for a day in the Caches folder,
+    /// which the system may also clear.
+    static let cacheLifetime: TimeInterval = 24 * 60 * 60
+    private static let maximumCacheEntries = 150
+    /// Shared by every instance so one service's writes don't overwrite another's.
+    private static var cacheEntries: [CacheEntry] = loadCache()
     private var activeSearch: MKLocalSearch?
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        cacheEntries = []
-        if let data = defaults.data(forKey: cacheDefaultsKey),
-           let envelope = try? JSONDecoder().decode(CacheEnvelope.self, from: data) {
-            cacheEntries = envelope.entries.filter {
-                $0.kind != "chargers" && Date().timeIntervalSince($0.createdAt) < cacheLifetime
-            }
-        }
+    private var cacheEntries: [CacheEntry] {
+        get { Self.cacheEntries }
+        set { Self.cacheEntries = newValue }
     }
 
-    private let defaults: UserDefaults
+    private static var cacheFileURL: URL {
+        URL.cachesDirectory.appending(path: "MapSearchCache.json")
+    }
+
+    private static func loadCache() -> [CacheEntry] {
+        // The earlier seven-day cache lived in UserDefaults; remove it.
+        UserDefaults.standard.removeObject(forKey: "MapSearchService.cache.v1")
+        guard let data = try? Data(contentsOf: cacheFileURL),
+              let envelope = try? JSONDecoder().decode(CacheEnvelope.self, from: data) else { return [] }
+        return envelope.entries.filter { Date().timeIntervalSince($0.createdAt) < cacheLifetime }
+    }
 
     func cancelActiveSearch() {
         activeSearch?.cancel()
@@ -144,25 +151,33 @@ final class MapSearchService: ObservableObject {
         return response.mapItems.first.map { SearchPlace(mapItem: $0, identifier: $0.identifier?.rawValue) }
     }
 
+    /// Every food category Apple Maps has. All are searched in one request,
+    /// and food types the person turned off are filtered afterward, so
+    /// changing food types never needs a new lookup.
+    static let foodCategories: [MKPointOfInterestCategory] = [.restaurant, .cafe, .bakery]
+
+    static func foodCacheKey(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) -> String {
+        String(format: "food:%.4f:%.4f:%.0f", coordinate.latitude, coordinate.longitude, radius)
+    }
+
+    /// Food from a fresh cached lookup, without a network request.
+    func cachedFood(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) -> [SearchPlace]? {
+        guard let cached = cachedPlaces(for: Self.foodCacheKey(around: coordinate, radius: radius)),
+              !cached.isEmpty else { return nil }
+        return cached
+    }
+
     func searchFood(
         around coordinate: CLLocationCoordinate2D,
-        radius: CLLocationDistance,
-        categories: [MKPointOfInterestCategory]
+        radius: CLLocationDistance
     ) async throws -> [SearchPlace] {
-        let categoryKey = categories.map(\.rawValue).sorted().joined(separator: ",")
-        let key = String(
-            format: "food:%.4f:%.4f:%.0f:%@",
-            coordinate.latitude,
-            coordinate.longitude,
-            radius,
-            categoryKey
-        )
-        if let cached = cachedPlaces(for: key), !cached.isEmpty {
+        let key = Self.foodCacheKey(around: coordinate, radius: radius)
+        if let cached = cachedFood(around: coordinate, radius: radius) {
             return cached
         }
 
         let request = MKLocalPointsOfInterestRequest(center: coordinate, radius: radius)
-        request.pointOfInterestFilter = MKPointOfInterestFilter(including: categories)
+        request.pointOfInterestFilter = MKPointOfInterestFilter(including: Self.foodCategories)
         let response = try await execute(pointsOfInterestRequest: request)
         let places = response.mapItems.map(CachedPlace.init)
         if !places.isEmpty {
@@ -263,16 +278,9 @@ final class MapSearchService: ObservableObject {
     }
 
     private func cachedPlaces(for key: String) -> [SearchPlace]? {
-        cacheEntries.first(where: { $0.key == key })?.places.map(\.searchPlace)
-    }
-
-    private func cachedChargerPlaces(overlapping region: MKCoordinateRegion) -> [CachedPlace] {
-        cacheEntries
-            .filter {
-                $0.kind == "chargers"
-                    && $0.region.map { regionsOverlap($0.region, region) } == true
-            }
-            .flatMap(\.places)
+        cacheEntries.first(where: {
+            $0.key == key && Date().timeIntervalSince($0.createdAt) < Self.cacheLifetime
+        })?.places.map(\.searchPlace)
     }
 
     private func store(
@@ -292,10 +300,10 @@ final class MapSearchService: ObservableObject {
             )
         )
         cacheEntries = cacheEntries
-            .filter { Date().timeIntervalSince($0.createdAt) < cacheLifetime }
+            .filter { Date().timeIntervalSince($0.createdAt) < Self.cacheLifetime }
             .sorted { $0.createdAt > $1.createdAt }
-        if cacheEntries.count > maximumCacheEntries {
-            cacheEntries.removeLast(cacheEntries.count - maximumCacheEntries)
+        if cacheEntries.count > Self.maximumCacheEntries {
+            cacheEntries.removeLast(cacheEntries.count - Self.maximumCacheEntries)
         }
         persistCache()
     }
@@ -304,16 +312,7 @@ final class MapSearchService: ObservableObject {
         guard let data = try? JSONEncoder().encode(CacheEnvelope(entries: cacheEntries)) else {
             return
         }
-        defaults.set(data, forKey: cacheDefaultsKey)
-    }
-
-    private func merge(_ places: [CachedPlace]) -> [CachedPlace] {
-        var keys = Set<String>()
-        return places.filter { place in
-            let key = "\(Int((place.latitude * 100_000).rounded())):"
-                + "\(Int((place.longitude * 100_000).rounded()))"
-            return keys.insert(key).inserted
-        }
+        try? data.write(to: Self.cacheFileURL, options: .atomic)
     }
 
     private func regionCacheKey(prefix: String, region: MKCoordinateRegion) -> String {
@@ -325,12 +324,5 @@ final class MapSearchService: ObservableObject {
             region.span.latitudeDelta,
             region.span.longitudeDelta
         )
-    }
-
-    private func regionsOverlap(_ lhs: MKCoordinateRegion, _ rhs: MKCoordinateRegion) -> Bool {
-        let latitudeDistance = abs(lhs.center.latitude - rhs.center.latitude)
-        let longitudeDistance = abs(lhs.center.longitude - rhs.center.longitude)
-        return latitudeDistance <= (lhs.span.latitudeDelta + rhs.span.latitudeDelta) / 2
-            && longitudeDistance <= (lhs.span.longitudeDelta + rhs.span.longitudeDelta) / 2
     }
 }

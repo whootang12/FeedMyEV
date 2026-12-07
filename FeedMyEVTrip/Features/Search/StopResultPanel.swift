@@ -29,6 +29,8 @@ enum StopPanelState {
 struct StopResultPanel: View {
     let state: StopPanelState
     @Binding var note: String
+    /// Off when the food is shown elsewhere, such as in a carousel.
+    var showsFoodList = true
     var onSave: () -> Void = {}
     var onDirections: () -> Void = {}
     var onViewDetails: () -> Void = {}
@@ -37,6 +39,7 @@ struct StopResultPanel: View {
     init(
         state: StopPanelState,
         note: Binding<String> = .constant(""),
+        showsFoodList: Bool = true,
         onSave: @escaping () -> Void = {},
         onDirections: @escaping () -> Void = {},
         onViewDetails: @escaping () -> Void = {},
@@ -44,6 +47,7 @@ struct StopResultPanel: View {
     ) {
         self.state = state
         _note = note
+        self.showsFoodList = showsFoodList
         self.onSave = onSave
         self.onDirections = onDirections
         self.onViewDetails = onViewDetails
@@ -112,7 +116,7 @@ struct StopResultPanel: View {
             Text("No nearby food found within your walking range.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-        } else {
+        } else if showsFoodList {
             Text("\(stop.foodOptions.count) food options found within your walking range")
                 .font(.subheadline)
 
