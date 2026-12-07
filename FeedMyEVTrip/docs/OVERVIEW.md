@@ -1,0 +1,89 @@
+# Overview
+
+Last updated: 2026-12-06
+
+Feed My EV Trip finds places you'd want to eat that have a fast charger within walking distance — not chargers that happen to have food. It is a personal road-trip app, tested through TestFlight.
+
+
+What comes next is in the [roadmap](ROADMAP.md). Testable behavior for each feature is in [feature requirements](requirements/README.md).
+
+## Product
+
+Feed My EV Trip treats a stop as one decision: where it falls on the drive, the charger, the food, the walk, and the detour. The goal is a few good stops, not the longest list of chargers. Food leads; the charger is how you get there.
+
+The first release is a personal road-trip tool. It assumes the person is parked or a passenger; a driver-safe or CarPlay experience is a separate concern.
+
+**Principles**
+
+- Begin with the journey, not a search mode.
+- Ask for the minimum needed to make progress.
+- Let people say what they want in familiar terms: miles, driving time, meal time, place, cuisine, chain.
+- Make assumptions visible and editable, and say why a stop is recommended.
+- Use the map for context and checking, not as the first step.
+
+## How search works
+
+Every search is food-first: a charger only shows up if there is food you'd want within your walking limit.
+
+There are two ways to search:
+
+- **Along a route** — from your location or a starting place to a destination. You pick a stop window (for example 1.5–3 hours or 80–150 miles into the drive) and the longest detour you'll accept.
+- **Near a place** — a destination you picked, your current location, or "Search here" on the map.
+
+Both follow the same steps:
+
+1. Find DC-fast chargers in the area that have one of your connectors.
+2. Look for your saved restaurant locations and saved chains nearby.
+3. Check food within your walking limit of each charging spot, leaving out food types you turned off and chains you hid. Up to 16 spots are checked per search, to stay inside Apple Maps limits.
+4. Drop chargers with no food you'd want. Saved chargers stay, marked as having no matching food.
+5. Route search only: check real driving time and detour for the 10 best food stops.
+6. Rank results: saved places, then saved chains, then other food. Ties go to the smaller detour, or the stop nearer the center of a nearby search.
+
+Each result leads with its best restaurant and the walk to it, then arrival time or distance, detour, other food there, and the charger.
+
+## Core features
+
+| Area | What it does today |
+| --- | --- |
+| Food-first results | Route and nearby searches show only chargers with food you'd want, led by the restaurant. Map pins show the restaurant. |
+| Food preferences | Walking limit of 5, 10, 15 or 20 minutes (straight-line estimate). Food types to include. Hidden chains. |
+| Saved restaurants | Save a whole chain or one location, with a note per location. Saved ones rank first and are never filtered out. |
+| Chargers | Bundled federal AFDC catalog of U.S. public DC-fast stations, refreshed every 30 days. Filter by CCS, NACS and CHAdeMO. |
+| Route search | Stop window in hours or miles, a detour limit, and real driving times for the top candidates. |
+| Saved chargers | List and map with notes. Always considered when they fit the trip or area. |
+| Restaurant details | Address, phone, website, walking directions in Apple Maps, Google Maps and Yelp links. Save or hide the chain. |
+| Destination search | Suggestions as you type a destination. |
+
+## Food types
+
+Preferences has one Food types setting with six types. Hidden chains are a separate list.
+
+Apple Maps only labels food as restaurant, café or bakery, with no fast-food or cuisine label. So types are recognized by business name: a built-in list of chains plus a few words such as "donut" or "travel center". A place with an unrecognized name is Coffee & cafés if Apple Maps calls it a café, Donuts & sweets if a bakery, and Sit-down otherwise. A place in several types (Dunkin' is coffee and donuts) can be shown if at least one category is checked.
+
+| Food type | What's in it | Examples | On by default |
+| --- | --- | --- | --- |
+| Sit-down restaurants | Any restaurant not recognized as another type, including local places and sit-down chains | Local diners, Thai, Olive Garden | Yes |
+| Fast casual | Order-at-the-counter chains with fresher food | Chipotle, Sweetgreen, Panera, Cava | Yes |
+| Fast food | Drive-through and national delivery chains | McDonald's, Taco Bell, KFC, Domino's | No |
+| Coffee & cafés | Coffee chains and anything Apple Maps labels a café | Starbucks, Dunkin', Peet's | No |
+| Donuts & sweets | Donut shops, bakeries, ice cream, pretzels, smoothies | Krispy Kreme, Cinnabon, local donut shops | No |
+| Gas-station food | Convenience and travel-center food | Wawa, Sheetz, Buc-ee's | No |
+
+**Where pizza goes:**
+
+- National delivery and carry-out chains (Domino's, Pizza Hut, Papa John's, Little Caesars) are **Fast food**.
+- Build-your-own pizza chains (MOD Pizza, Blaze, &pizza, Pieology) are **Fast casual**.
+- Independent pizzerias and sit-down pizza chains (for example California Pizza Kitchen) are **Sit-down**.
+
+A saved location always shows, and a saved chain shows even if its food type is off. A hidden chain never shows. Hide a chain from a restaurant's details; un-hide it in Preferences.
+
+## Current limitations
+
+- Chargers are filtered by connector, not verified charging power.
+- Walking times are straight-line estimates, not pedestrian routes.
+- Route discovery uses an approximate corridor around the route and checks driving time for a limited number of candidates, so failed requests can leave results incomplete.
+- Detours exclude charging and meal time. The stop-window highlight on the map is approximate.
+- Saved charger food names are a snapshot from when the charger was saved.
+- A saved chain matches only the exact place name (ignoring case): a saved "Wawa" does not match "Wawa #12".
+- Apple place lookups are cached on the device for seven days; that retention still needs checking against Apple's terms.
+- Real road-trip validation is still outstanding. The app builds and the route-math checks pass, but search coverage and on-road use are untested.

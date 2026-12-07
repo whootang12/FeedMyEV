@@ -1,13 +1,14 @@
-# Codex
+# Agent instructions
 
 Preferences for AI assistants working in this repository. Read this before making changes. When a preference is stated while working, add it under **Log** in the same session.
 
 ## Documentation
 
 - Keep project notes in `FeedMyEVTrip/docs/` so they appear in the Xcode project navigator.
+- `OVERVIEW.md` describes the product and how it works today. `ROADMAP.md` holds priorities, proposals, and open questions. Keep both current when behavior or plans change.
 - Feature requirements and their future unit-test cases live in `FeedMyEVTrip/docs/requirements/`, one feature per file.
 - That folder is excluded from the app target. New notes belong there, and the exclusion in `project.pbxproj` must still cover them.
-- The repository-root `README.md` is a link to `FeedMyEVTrip/docs/README.md`, so GitHub still shows the same file.
+- The repository-root `README.md` and `AGENTS.md` are links to their files in `FeedMyEVTrip/docs/`, so GitHub and coding agents find them at the root. The root `CLAUDE.md` imports `AGENTS.md` for Claude Code. Cursor reads the root `AGENTS.md` directly.
 
 ## Product
 
@@ -15,13 +16,13 @@ Preferences for AI assistants working in this repository. Read this before makin
 - The first release is for personal road-trip testing.
 - Charger discovery uses the bundled AFDC catalog. MapKit covers maps, places, routes, food, and navigation.
 - Store the AFDC API key in the device Keychain. Never commit it.
-- Leave payments, accounts, live charger status, and battery-range prediction alone unless they are explicitly requested. Current scope is in [MVP status](MVP_STATUS.md).
+- Leave payments, accounts, live charger status, and battery-range prediction alone unless they are explicitly requested. Current scope is in the [roadmap](ROADMAP.md).
 
 ## Code
 
 - The app is SwiftUI and SwiftData. New app code belongs in the existing `App`, `Features`, `Models`, `Services`, and `Resources` folders.
 - Default actor isolation is MainActor.
-- Catalog fixture checks stay in `Tests/` and run with `swiftc` from the repository root, as described in [AFDC charger catalog](AFDC_DATA.md).
+- Catalog fixture checks stay in `Tests/` and run with `swiftc` from the repository root, as described in the [README](README.md).
 
 ## Collaboration
 
@@ -30,6 +31,12 @@ Preferences for AI assistants working in this repository. Read this before makin
 - When a change affects what a person sees or does in the app, verify it and say what could not be checked.
 
 ## Log
+
+- 2026-12-06: Renamed `CODEX.md` to `AGENTS.md` so every coding agent finds it; Claude Code loads it through the root `CLAUDE.md`, and the Cursor rule that pointed here was removed.
+
+- 2026-12-06: Food preferences have one Food types setting with six types (sit-down restaurants, fast casual, fast food, coffee & cafés, donuts & sweets, gas-station food). It replaces the Restaurants/Cafés/Bakeries toggles and the separate Chains setting. Hidden chains stay a separate list.
+
+- 2026-12-06: Project docs are `OVERVIEW.md`, `ROADMAP.md`, `AGENTS.md`, and `requirements/`. The product brief and MVP status were merged into the overview and roadmap; AFDC notes moved into the station-catalog requirement. Keep docs in the repository, not in external docs.
 
 - 2026-12-06: Nearby searches are food-first like route searches: only chargers with wanted food within a walk are shown, led by the restaurant. Junk food is filtered by name through chain groups (fast casual, fast food, coffee, donuts and snacks, gas-station food), each a preference, plus chains the person hides from a restaurant's details.
 
@@ -48,4 +55,4 @@ Preferences for AI assistants working in this repository. Read this before makin
 - 2026-09-26: Walking directions from a restaurant start at the selected charger and end at the restaurant.
 - 2026-09-26: Charger connector preferences are CCS, NACS, and CHAdeMO. A stop stays in results when it has at least one selected connector.
 - 2026-09-26: Detailed feature requirements and test cases live in `FeedMyEVTrip/docs/requirements/`, one feature per file.
-- 2026-09-27: Keep the evolving product briefing in `docs/PRODUCT_BRIEF.md`; keep concrete search-page behavior in `docs/requirements/search/search-experience.md` and related feature requirement files.
+- 2026-09-27: Keep product direction separate from concrete search-page behavior, which belongs in `docs/requirements/search/search-experience.md` and related feature requirement files. (Product direction now lives in `OVERVIEW.md` and `ROADMAP.md`.)

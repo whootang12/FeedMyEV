@@ -138,22 +138,24 @@ struct FoodTaste {
         }
     }
 
-    let categories: [MKPointOfInterestCategory]
     let maximumWalkingMeters: CLLocationDistance
     let savedChainNames: [String]
     let savedPlaces: [SavedPlace]
     var exclusions: FoodExclusions = .none
 
+    /// Apple Maps categories to search for the food types that are on.
+    var categories: [MKPointOfInterestCategory] { FoodType.searchCategories(excluding: exclusions.excludedTypes) }
+
     /// How well a place matches, or nil when it should be left out. A saved
     /// place is always kept. A hidden chain is always left out otherwise. A
-    /// saved chain is kept even if its group of chains is turned off.
+    /// saved chain is kept even if its food type is turned off.
     func match(for item: MKMapItem) -> StopFood.Match? {
         if savedPlaces.contains(where: { $0.matches(item) }) { return .savedPlace }
         if exclusions.isHidden(item.name) { return nil }
         if savedChainNames.contains(where: { SavedRestaurantChain.matches(chainName: $0, placeName: item.name) }) {
             return .savedChain
         }
-        if exclusions.isExcludedByGroup(item.name) { return nil }
+        if exclusions.isExcludedByType(item) { return nil }
         return .preferredType
     }
 
@@ -163,17 +165,11 @@ struct FoodTaste {
         savedPlaces: [SavedRestaurantLocation],
         defaults: UserDefaults = .standard
     ) -> FoodTaste {
-        func flag(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
         let minutes = defaults.object(forKey: FoodPreferenceKeys.maximumWalkingMinutes) as? Int ?? 15
         return FoodTaste(
-            categories: FoodPreferenceKeys.categories(
-                restaurants: flag(FoodPreferenceKeys.includesRestaurants),
-                cafes: flag(FoodPreferenceKeys.includesCafes),
-                bakeries: flag(FoodPreferenceKeys.includesBakeries)
-            ),
             maximumWalkingMeters: Double(minutes) * FoodPreferenceKeys.walkingMetersPerMinute,
             savedChainNames: savedChains.sorted { $0.savedAt > $1.savedAt }.map(\.name),
-            savedPlaces: savedPlaces.map(SavedPlace.init),
+            savedPlaces: savedPlaces.map { SavedPlace($0) },
             exclusions: .current(defaults: defaults)
         )
     }

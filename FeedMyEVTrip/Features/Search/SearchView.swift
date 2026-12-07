@@ -997,7 +997,7 @@ struct SearchView: View {
     }
 
     private var savedNearbyFood: [SavedNearbyFood] {
-        nearbyFood.prefix(3).compactMap(SavedNearbyFood.init(mapItem:))
+        nearbyFood.prefix(3).compactMap { SavedNearbyFood(mapItem: $0) }
     }
 
     private func replaceChargerNoteDraft(_ text: String) {

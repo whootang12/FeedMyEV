@@ -18,7 +18,7 @@ Each feature has its own file. Folders group related features. These notes are t
 - [Nearby search](search/nearby-search.md)
 - [Route search](search/route-search.md)
 - [Place lookup and cache](search/place-lookup.md)
-- [Type-ahead search](search/type-ahead.md) — planned
+- [Type-ahead search](search/type-ahead.md) — partial
 
 ### Chargers
 
@@ -30,11 +30,11 @@ Each feature has its own file. Folders group related features. These notes are t
 ### Food
 
 - [Food preferences](food/food-preferences.md)
-- [Food exclusions](food/food-exclusions.md)
+- [Food types](food/food-types.md)
 - [Nearby food](food/nearby-food.md)
 - [Food details](food/food-details.md)
 - [Saved restaurants](food/saved-restaurants.md) — partial
-- [Personalized food](food/personalized-food.md) — partial
+- [Cuisine preferences](food/cuisine-preferences.md) — planned
 - [Food-aware recommendations](food/food-aware-recommendations.md) — implemented
 - [Walking routes](food/walking-routes.md) — planned
 

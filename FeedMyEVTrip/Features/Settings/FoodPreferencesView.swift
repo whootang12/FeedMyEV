@@ -4,16 +4,7 @@ struct FoodPreferencesView: View {
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes)
     private var maximumWalkingMinutes = 15
 
-    @AppStorage(FoodPreferenceKeys.includesRestaurants)
-    private var includesRestaurants = true
-
-    @AppStorage(FoodPreferenceKeys.includesCafes)
-    private var includesCafes = true
-
-    @AppStorage(FoodPreferenceKeys.includesBakeries)
-    private var includesBakeries = true
-
-    private let chainGroups = ChainGroupSettings()
+    private let foodTypes = FoodTypeSettings()
 
     @AppStorage(ChargerConnector.ccs.storageKey)
     private var includesCCS = true
@@ -56,34 +47,22 @@ struct FoodPreferencesView: View {
                 }
 
                 Section {
-                    Toggle("Restaurants", isOn: $includesRestaurants)
-                        .disabled(!includesCafes && !includesBakeries)
-                    Toggle("Cafés", isOn: $includesCafes)
-                        .disabled(!includesRestaurants && !includesBakeries)
-                    Toggle("Bakeries", isOn: $includesBakeries)
-                        .disabled(!includesRestaurants && !includesCafes)
-                } header: {
-                    Text("Include")
-                } footer: {
-                    Text("At least one type must remain selected.")
-                }
-
-                Section {
-                    ForEach(FoodChainGroup.allCases) { group in
-                        Toggle(isOn: chainGroups.binding(for: group)) {
+                    ForEach(FoodType.allCases) { type in
+                        Toggle(isOn: foodTypes.binding(for: type)) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(group.title)
-                                Text(group.examples)
+                                Text(type.title)
+                                Text(type.examples)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        .disabled(foodTypes.isLastIncluded(type))
                     }
                     NavigationLink("Hidden chains") { HiddenChainsView() }
                 } header: {
-                    Text("Chains")
+                    Text("Food types")
                 } footer: {
-                    Text("Apple Maps doesn’t label fast food, so these are recognized by name. Chains and places you saved are always included.")
+                    Text("Apple Maps doesn’t label fast food, so most types are recognized by name. Sit-down is everything else. Chains and places you saved are always included. At least one type must stay on.")
                 }
             }
             .navigationTitle("Preferences")

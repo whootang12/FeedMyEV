@@ -1,10 +1,10 @@
 # Type-ahead search
 
-Status: Planned
+Status: Partial
 
-Code: origin and destination fields in `FeedMyEVTrip/Features/Search/FindMyStopView.swift`
+Code: `FeedMyEVTrip/Services/LocationSearchCompleter.swift`, `FeedMyEVTrip/Features/Search/SearchView.swift`, origin field in `FeedMyEVTrip/Features/Search/FindMyStopView.swift`
 
-Typing a starting place or destination currently submits the full text to MapKit only when the search runs. There is no suggestion list.
+The destination field in the search drawer shows MapKit suggestions as the person types, and choosing one keeps the resolved place for the search. The route starting-place field has no suggestions yet. Any non-empty text requests suggestions, so R3 is not met.
 
 ## Requirements
 
@@ -33,4 +33,4 @@ A slower response for an older query does not replace suggestions for the curren
 | TC3 | R2 | Integration | A suggestion is visible | The user chooses it | The field shows that place, and search uses it |
 | TC4 | R4 | Unit | A request for “Pen” is still running when the query becomes “Pennington” | The “Pen” response arrives last | The visible suggestions belong to “Pennington” |
 
-Do not add these as passing tests until the feature exists.
+TC2–TC4 apply to the destination field now. Do not add TC1, or the starting-place cases, as passing tests until that behavior exists.

@@ -130,9 +130,7 @@ enum RouteWindowSettings {
 struct SearchPreferenceValues: DynamicProperty {
     static let unfiltered = "Any"
 
-    @AppStorage(FoodPreferenceKeys.includesRestaurants) private var includesRestaurants = true
-    @AppStorage(FoodPreferenceKeys.includesCafes) private var includesCafes = true
-    @AppStorage(FoodPreferenceKeys.includesBakeries) private var includesBakeries = true
+    private let foodTypeSettings = FoodTypeSettings()
     @AppStorage(ChargerConnector.ccs.storageKey) private var includesCCS = true
     @AppStorage(ChargerConnector.nacs.storageKey) private var includesNACS = true
     @AppStorage(ChargerConnector.chademo.storageKey) private var includesCHAdeMO = true
@@ -141,7 +139,7 @@ struct SearchPreferenceValues: DynamicProperty {
     @AppStorage(RouteWindowSettings.upperKey) private var windowUpper = RouteWindowSettings.defaultUpper
 
     var foodTypes: String {
-        Self.summary([("Restaurants", includesRestaurants), ("Cafés", includesCafes), ("Bakeries", includesBakeries)])
+        foodTypeSettings.summary
     }
 
     var connectors: String {
@@ -184,12 +182,9 @@ struct SearchPreferenceSections: View {
 struct RestaurantPreferencesCard: View {
     var includesWalking = true
 
-    @AppStorage(FoodPreferenceKeys.includesRestaurants) private var includesRestaurants = true
-    @AppStorage(FoodPreferenceKeys.includesCafes) private var includesCafes = true
-    @AppStorage(FoodPreferenceKeys.includesBakeries) private var includesBakeries = true
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes) private var maximumWalkingMinutes = 15
     private let values = SearchPreferenceValues()
-    private let chainGroups = ChainGroupSettings()
+    private let foodTypes = FoodTypeSettings()
 
     var body: some View {
         PreferenceCard(title: "Restaurant preferences") {
@@ -197,23 +192,12 @@ struct RestaurantPreferencesCard: View {
             PreferenceDivider()
             Menu {
                 // At least one food type stays selected, as in Preferences.
-                Toggle("Restaurants", isOn: $includesRestaurants)
-                    .disabled(includesRestaurants && !includesCafes && !includesBakeries)
-                Toggle("Cafés", isOn: $includesCafes)
-                    .disabled(includesCafes && !includesRestaurants && !includesBakeries)
-                Toggle("Bakeries", isOn: $includesBakeries)
-                    .disabled(includesBakeries && !includesRestaurants && !includesCafes)
-            } label: {
-                PreferenceRowLabel(title: "Food types", value: values.foodTypes, systemImage: "building.2", isEditable: true)
-            }
-            .buttonStyle(.plain)
-            PreferenceDivider()
-            Menu {
-                ForEach(FoodChainGroup.allCases) { group in
-                    Toggle(group.title, isOn: chainGroups.binding(for: group))
+                ForEach(FoodType.allCases) { type in
+                    Toggle(type.title, isOn: foodTypes.binding(for: type))
+                        .disabled(foodTypes.isLastIncluded(type))
                 }
             } label: {
-                PreferenceRowLabel(title: "Chains", value: chainGroups.summary, systemImage: "storefront", isEditable: true)
+                PreferenceRowLabel(title: "Food types", value: values.foodTypes, systemImage: "building.2", isEditable: true)
             }
             .buttonStyle(.plain)
             if includesWalking {

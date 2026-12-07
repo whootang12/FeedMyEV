@@ -6,7 +6,7 @@ This is a personal app for road-trip testing. Apple MapKit handles maps, place l
 
 ## Open the project
 
-Open `FeedMyEVTrip.xcodeproj` in Xcode and run the **FeedMyEVTrip** scheme. The app supports iPhone, iPad, Mac, and visionOS.
+Open `FeedMyEVTrip.xcodeproj` in Xcode and run the **FeedMyEVTrip** scheme. The app supports iPhone.
 
 Location access is used to find chargers and nearby food. Refreshing the charger catalog uses a personal AFDC API key entered in **Preferences → Charger Data**. That key stays in the device Keychain and is not stored in this repository.
 
@@ -18,11 +18,10 @@ Location access is used to find chargers and nearby food. Refreshing the charger
 
 ## Documentation
 
-- [Product brief](PRODUCT_BRIEF.md)
-- [MVP status](MVP_STATUS.md)
-- [Feature requirements](requirements/README.md)
-- [AFDC charger catalog](AFDC_DATA.md)
-- [AI working preferences](CODEX.md)
+- [Overview](OVERVIEW.md) — how search works, core features, food types
+- [Roadmap](ROADMAP.md) — priorities, proposals, open questions
+- [Feature requirements](requirements/README.md) — testable behavior per feature
+- [Agent instructions](AGENTS.md) — preferences for AI coding agents
 
 ## Catalog checks
 

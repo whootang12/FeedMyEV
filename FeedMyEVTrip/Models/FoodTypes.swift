@@ -1,37 +1,42 @@
 import Foundation
+import MapKit
 import SwiftUI
 
-/// Kinds of chain food a person can leave out of results. Apple Maps only
-/// labels places as restaurants, cafés, or bakeries, so these are recognized
-/// by business name.
-enum FoodChainGroup: String, CaseIterable, Identifiable {
-    case fastCasual, fastFood, coffee, donutsAndSnacks, gasStation
+/// The kinds of food a person can include in results. Apple Maps only labels
+/// places as restaurants, cafés, or bakeries, so most types are recognized by
+/// business name. Sit-down is every place that isn't recognized as another type.
+enum FoodType: String, CaseIterable, Identifiable {
+    // Raw values are storage keys; `donutsAndSnacks` keeps its earlier name so
+    // existing settings carry over.
+    case sitDown, fastCasual, fastFood, coffee, donutsAndSnacks, gasStation
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .sitDown: "Sit-down restaurants"
         case .fastCasual: "Fast casual"
         case .fastFood: "Fast food"
-        case .coffee: "Coffee chains"
-        case .donutsAndSnacks: "Donuts, sweets & snacks"
+        case .coffee: "Coffee & cafés"
+        case .donutsAndSnacks: "Donuts & sweets"
         case .gasStation: "Gas-station food"
         }
     }
 
     var examples: String {
         switch self {
+        case .sitDown: "Local restaurants, diners, Olive Garden"
         case .fastCasual: "Chipotle, Sweetgreen, Panera"
-        case .fastFood: "McDonald’s, Taco Bell, KFC"
-        case .coffee: "Starbucks, Dunkin’, Peet’s"
-        case .donutsAndSnacks: "Donut shops, ice cream, pretzels"
+        case .fastFood: "McDonald’s, Taco Bell, Domino’s"
+        case .coffee: "Starbucks, Dunkin’, local cafés"
+        case .donutsAndSnacks: "Donut shops, bakeries, ice cream"
         case .gasStation: "Wawa, Sheetz, Buc-ee’s"
         }
     }
 
     var storageKey: String { "food.includes.\(rawValue)" }
 
-    var includedByDefault: Bool { self == .fastCasual }
+    var includedByDefault: Bool { self == .sitDown || self == .fastCasual }
 
     /// Chain names, written in normalized form (see `FoodExclusions.normalized`).
     /// A place matches when its name is the chain name or starts with it. A
@@ -39,12 +44,14 @@ enum FoodChainGroup: String, CaseIterable, Identifiable {
     /// unrelated businesses, such as "Subway Diner".
     var chainNames: [String] {
         switch self {
+        case .sitDown:
+            []
         case .fastCasual:
             ["chipotle", "sweetgreen", "panera", "=cava", "qdoba", "moes southwest grill",
              "noodles and company", "potbelly", "jersey mikes", "jimmy johns", "firehouse subs",
              "=subway", "shake shack", "five guys", "=cosi", "chopt", "honeygrow", "just salad",
              "=dig", "dig inn", "mod pizza", "blaze pizza", "pieology", "and pizza", "zoes kitchen",
-             "garbanzo", "pei wei", "cafe rio", "costa vida", "=salata", "first watch"]
+             "garbanzo", "pei wei", "corner bakery", "cafe rio", "costa vida", "=salata", "first watch"]
         case .fastFood:
             ["mcdonalds", "burger king", "wendys", "taco bell", "kfc", "kentucky fried chicken",
              "popeyes", "arbys", "=sonic", "sonic drive in", "jack in the box", "carls jr", "hardees", "white castle",
@@ -93,12 +100,37 @@ enum FoodChainGroup: String, CaseIterable, Identifiable {
             chain.hasPrefix("=") ? name == chain.dropFirst() : padded.hasPrefix(" \(chain) ")
         } || keywords.contains { padded.contains(" \($0) ") }
     }
+
+    /// The types a place belongs to. A recognized name decides it, and can put
+    /// a place in more than one type (Dunkin’ is coffee and donuts). Otherwise
+    /// Apple Maps' label does: cafés are coffee, bakeries are sweets, and
+    /// everything else is sit-down.
+    static func types(ofName placeName: String?, category: MKPointOfInterestCategory?) -> [FoodType] {
+        let name = FoodExclusions.normalized(placeName ?? "")
+        let named = name.isEmpty ? [] : allCases.filter { $0.matches(normalizedName: name) }
+        if !named.isEmpty { return named }
+        switch category {
+        case .cafe: return [.coffee]
+        case .bakery: return [.donutsAndSnacks]
+        default: return [.sitDown]
+        }
+    }
+
+    /// The Apple Maps categories to search when `excluded` types are off.
+    /// Restaurants are always searched, since chains of every type are labeled
+    /// restaurants; cafés and bakeries only when their types are on.
+    static func searchCategories(excluding excluded: [FoodType]) -> [MKPointOfInterestCategory] {
+        var categories: [MKPointOfInterestCategory] = [.restaurant]
+        if !excluded.contains(.coffee) { categories.append(.cafe) }
+        if !excluded.contains(.donutsAndSnacks) { categories.append(.bakery) }
+        return categories
+    }
 }
 
-/// Places a person doesn't want in food results: whole groups of chains they
-/// turned off, and individual chains they hid.
+/// Places a person doesn't want in food results: food types they turned off,
+/// and individual chains they hid.
 struct FoodExclusions {
-    var excludedGroups: [FoodChainGroup] = []
+    var excludedTypes: [FoodType] = []
     var hiddenChainNames: [String] = []
 
     static let none = FoodExclusions()
@@ -109,10 +141,9 @@ struct FoodExclusions {
         return !name.isEmpty && hiddenChainNames.contains { Self.normalized($0) == name }
     }
 
-    func isExcludedByGroup(_ placeName: String?) -> Bool {
-        guard let placeName else { return false }
-        let name = Self.normalized(placeName)
-        return !name.isEmpty && excludedGroups.contains { $0.matches(normalizedName: name) }
+    /// Whether any of the place's food types is turned off.
+    func isExcludedByType(_ item: MKMapItem) -> Bool {
+        FoodType.types(ofName: item.name, category: item.pointOfInterestCategory).contains { excludedTypes.contains($0) }
     }
 
     /// Lowercased, without accents or punctuation, with "&" as "and", so
@@ -137,7 +168,7 @@ struct FoodExclusions {
     /// The person's current exclusions, as stored by Preferences.
     static func current(defaults: UserDefaults = .standard) -> FoodExclusions {
         FoodExclusions(
-            excludedGroups: FoodChainGroup.allCases.filter {
+            excludedTypes: FoodType.allCases.filter {
                 !(defaults.object(forKey: $0.storageKey) as? Bool ?? $0.includedByDefault)
             },
             hiddenChainNames: HiddenChains.names(from: defaults.string(forKey: HiddenChains.storageKey) ?? "")
@@ -167,21 +198,24 @@ enum HiddenChains {
     }
 }
 
-/// Which chain groups are included, for editing in Preferences and the search drawer.
-struct ChainGroupSettings: DynamicProperty {
-    @AppStorage(FoodChainGroup.fastCasual.storageKey)
-    private var fastCasual = FoodChainGroup.fastCasual.includedByDefault
-    @AppStorage(FoodChainGroup.fastFood.storageKey)
-    private var fastFood = FoodChainGroup.fastFood.includedByDefault
-    @AppStorage(FoodChainGroup.coffee.storageKey)
-    private var coffee = FoodChainGroup.coffee.includedByDefault
-    @AppStorage(FoodChainGroup.donutsAndSnacks.storageKey)
-    private var donutsAndSnacks = FoodChainGroup.donutsAndSnacks.includedByDefault
-    @AppStorage(FoodChainGroup.gasStation.storageKey)
-    private var gasStation = FoodChainGroup.gasStation.includedByDefault
+/// Which food types are included, for editing in Preferences and the search drawer.
+struct FoodTypeSettings: DynamicProperty {
+    @AppStorage(FoodType.sitDown.storageKey)
+    private var sitDown = FoodType.sitDown.includedByDefault
+    @AppStorage(FoodType.fastCasual.storageKey)
+    private var fastCasual = FoodType.fastCasual.includedByDefault
+    @AppStorage(FoodType.fastFood.storageKey)
+    private var fastFood = FoodType.fastFood.includedByDefault
+    @AppStorage(FoodType.coffee.storageKey)
+    private var coffee = FoodType.coffee.includedByDefault
+    @AppStorage(FoodType.donutsAndSnacks.storageKey)
+    private var donutsAndSnacks = FoodType.donutsAndSnacks.includedByDefault
+    @AppStorage(FoodType.gasStation.storageKey)
+    private var gasStation = FoodType.gasStation.includedByDefault
 
-    func binding(for group: FoodChainGroup) -> Binding<Bool> {
-        switch group {
+    func binding(for type: FoodType) -> Binding<Bool> {
+        switch type {
+        case .sitDown: $sitDown
         case .fastCasual: $fastCasual
         case .fastFood: $fastFood
         case .coffee: $coffee
@@ -190,11 +224,13 @@ struct ChainGroupSettings: DynamicProperty {
         }
     }
 
-    /// "All", "None", or the included groups by name.
+    var included: [FoodType] { FoodType.allCases.filter { binding(for: $0).wrappedValue } }
+
+    /// The only type still on can't be turned off.
+    func isLastIncluded(_ type: FoodType) -> Bool { included == [type] }
+
+    /// "All", or the included types by name.
     var summary: String {
-        let included = FoodChainGroup.allCases.filter { binding(for: $0).wrappedValue }
-        if included.count == FoodChainGroup.allCases.count { return "All" }
-        if included.isEmpty { return "None" }
-        return included.map(\.title).joined(separator: ", ")
+        included.count == FoodType.allCases.count ? "All" : included.map(\.title).joined(separator: ", ")
     }
 }

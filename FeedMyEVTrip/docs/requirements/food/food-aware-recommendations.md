@@ -14,7 +14,7 @@ A route stop is recommended only after its food within the walking limit is know
 
 ### R2. Matching food required
 
-A stop with no food inside the walking limit and selected categories is not recommended. The notice says how many chargers were left out for that reason. Saved chargers that fit the window and detour still appear, marked as having no matching food.
+A stop with no food inside the walking limit in the selected food types is not recommended. The notice says how many chargers were left out for that reason. Saved chargers that fit the window and detour still appear, marked as having no matching food.
 
 ### R3. Liked restaurants
 
@@ -22,7 +22,7 @@ Before chargers are checked, the search finds the person's saved restaurant loca
 
 ### R4. Order
 
-Each stop's food is ordered saved places, then saved chains, then other food in the selected categories that isn't left out by [food exclusions](food-exclusions.md), nearest first within each group. The 10 stops with the best food get driving-time checks. Results are ordered by their best food match, then by increasing detour.
+Each stop's food is ordered saved places, then saved chains, then other food in the selected [food types](food-types.md), nearest first within each group. The 10 stops with the best food get driving-time checks. Results are ordered by their best food match, then by increasing detour.
 
 ### R5. Restaurant-first results
 

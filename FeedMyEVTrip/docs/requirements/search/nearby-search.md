@@ -26,7 +26,7 @@ When the region contains no catalog chargers, the message is “No chargers foun
 
 ### R5. Food first
 
-Only chargers with food the person would want inside the walking limit are shown, using the categories in [food preferences](../food/food-preferences.md) and the [food exclusions](../food/food-exclusions.md). Saved chargers in the region are shown even without food. When nothing qualifies, the message names the walking limit and the place, and suggests a longer walk, different food preferences, or another area.
+Only chargers with food the person would want inside the walking limit are shown, using the [food types](../food/food-types.md) that are on. Saved chargers in the region are shown even without food. When nothing qualifies, the message names the walking limit and the place, and suggests a longer walk, different food preferences, or another area.
 
 ### R8. Food lookups
 

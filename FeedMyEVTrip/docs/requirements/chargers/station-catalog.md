@@ -53,3 +53,12 @@ The catalog is stale 30 days after its download date. A missing date is stale. A
 | TC11 | R7 | Unit | Stations are already loaded and the last automatic attempt was under an hour ago | A search loads chargers | No new download starts, and the existing stations are returned |
 
 TC1–TC6 are partly covered by `Tests/AFDCCatalogChecks.swift`.
+
+## Sources
+
+- Data: https://afdc.energy.gov/data_download
+- Format: https://afdc.energy.gov/data_download/alt_fuel_stations_format
+- API: https://developer.nlr.gov/docs/transportation/alt-fuel-stations-v1/all/
+- API key signup: https://developer.nlr.gov/signup/
+
+AFDC supplies data as-is. Attribution identifies the source and does not imply DOE or laboratory endorsement. The catalog covers the U.S. only and excludes Level 1 and Level 2-only stations. Station-level connector lists, network names, and DC-fast port counts do not guarantee 150 kW+, vehicle access, or live availability.
