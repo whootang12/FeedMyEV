@@ -32,7 +32,7 @@ There are two ways to search:
 
 Both follow the same steps:
 
-1. Find DC-fast chargers in the area that have one of your connectors.
+1. Find DC-fast chargers in the area that have one of your connectors, excluding AFDC-tagged dealerships by default.
 2. Look for your saved restaurant locations and saved chains nearby.
 3. Check food within your walking limit of each charging spot, leaving out food types you turned off and chains you hid. Up to 16 spots are looked up in Apple Maps per search, to stay inside its limits. Spots looked up in the last day don't count, and spots the app remembers as having no food within the walk are skipped.
 4. Drop chargers with no food you'd want. Saved chargers stay, marked as having no matching food.
@@ -49,9 +49,9 @@ Each result leads with its best restaurant and the walk to it, then arrival time
 | Food preferences | Walking limit of 5 (default), 10 or 15 minutes (straight-line estimate). Food types to include. Hidden chains. |
 | Driving detour | The most extra driving a route stop may add: 3, 5 (default), 10 or 15 minutes. In Preferences and the search drawer. |
 | Saved restaurants | Save a whole chain or one location, with a note per location. Saved ones rank first and are never filtered out. |
-| Chargers | Bundled federal AFDC catalog of U.S. public DC-fast stations, refreshed every 30 days. Filter by CCS, NACS and CHAdeMO. |
+| Chargers | Bundled federal AFDC catalog of U.S. public DC-fast stations, refreshed every 30 days. Filter by CCS, NACS and CHAdeMO. Exclude dealership chargers is on by default in Preferences. |
 | Route search | Stop window in hours or miles, a detour limit, and real driving times for the top candidates. |
-| Saved chargers | List and map with notes. Always considered when they fit the trip or area. |
+| Saved chargers | List and map with notes. Considered when they fit the trip or area and charger preferences. |
 | Restaurant details | Address, phone, website, walking directions in Apple Maps, Google Maps and Yelp links. Save or hide the chain. |
 | Destination search | Suggestions as you type a destination. |
 

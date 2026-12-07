@@ -9,8 +9,14 @@ struct ChargerResult: Identifiable {
     let afdcStationID: Int?
     let metadataSummary: String?
     let connectorCodes: Set<String>
+    let facilityType: String?
 
-    init(mapItem: MKMapItem, placeIdentifier: String? = nil, afdcStationID: Int? = nil, metadataSummary: String? = nil, connectorCodes: Set<String> = []) {
+    var matchesChargerPreferences: Bool {
+        ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType)
+    }
+
+    init(mapItem: MKMapItem, placeIdentifier: String? = nil, afdcStationID: Int? = nil, metadataSummary: String? = nil, connectorCodes: Set<String> = [], facilityType: String? = nil) {
+        self.facilityType = facilityType
         self.afdcStationID = afdcStationID
         self.metadataSummary = metadataSummary
         self.connectorCodes = connectorCodes
@@ -29,7 +35,8 @@ struct ChargerResult: Identifiable {
             mapItem: item,
             afdcStationID: station.id,
             metadataSummary: station.summary,
-            connectorCodes: Set(station.evConnectorTypes ?? [])
+            connectorCodes: Set(station.evConnectorTypes ?? []),
+            facilityType: station.facilityType
         )
     }
 
