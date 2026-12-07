@@ -41,6 +41,8 @@
 				"docs/requirements/search/type-ahead.md",
 				docs/ROADMAP.md,
 				"docs/screenshots/dealership-setting.png",
+				"docs/screenshots/apple-maps-chargers/01-results.png",
+				"docs/screenshots/apple-maps-chargers/02-charger-details.png",
 			);
 			target = 000000000000000100000000 /* FeedMyEVTrip */;
 		};

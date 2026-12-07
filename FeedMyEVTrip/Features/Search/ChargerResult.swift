@@ -57,7 +57,7 @@ struct ChargerResult: Identifiable {
     }
 
     var name: String {
-        mapItem.name ?? "EV Charger"
+        ChargerMapsResolver.shared.name(for: self) ?? mapItem.name ?? "EV Charger"
     }
 
     var coordinate: CLLocationCoordinate2D {

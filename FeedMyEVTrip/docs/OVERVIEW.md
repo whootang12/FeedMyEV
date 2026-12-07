@@ -1,6 +1,6 @@
 # Overview
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 Feed My EV Trip finds places you'd want to eat that have a fast charger within walking distance — not chargers that happen to have food. It is a personal road-trip app, tested through TestFlight.
 
@@ -51,6 +51,7 @@ Each result leads with its best restaurant and the walk to it, then arrival time
 | Saved restaurants | Save a whole chain or one location, with a note per location. Saved ones rank first and are never filtered out. |
 | Chargers | Bundled federal AFDC catalog of U.S. public DC-fast stations, refreshed every 30 days. Filter by CCS, NACS and CHAdeMO. Exclude dealership chargers is on by default in Preferences. |
 | Route search | Stop window in hours or miles, a detour limit, and real driving times for the top candidates. |
+| Apple Maps charger listings | Opening charger details looks for a confident Apple EV-charger match. Matched chargers use Apple’s name for the session and open its actual place card; unmatched chargers offer a Maps search. Availability is viewed in Apple Maps where provided. |
 | Saved chargers | List and map with notes. Considered when they fit the trip or area and charger preferences. |
 | Restaurant details | Address, phone, website, walking directions in Apple Maps, Google Maps and Yelp links. Save or hide the chain. |
 | Destination search | Suggestions as you type a destination. |

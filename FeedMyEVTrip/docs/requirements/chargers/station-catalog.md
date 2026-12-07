@@ -78,3 +78,25 @@ TC1–TC6 are partly covered by `Tests/AFDCCatalogChecks.swift`.
 - API key signup: https://developer.nlr.gov/signup/
 
 AFDC supplies data as-is. Attribution identifies the source and does not imply DOE or laboratory endorsement. The catalog covers the U.S. only and excludes Level 1 and Level 2-only stations. Station-level connector lists, network names, and DC-fast port counts do not guarantee 150 kW+, vehicle access, or live availability.
+
+## Apple Maps charger identity and handoff
+
+Opening search or saved-charger details looks up the Apple listing without delaying the initial food search. An existing Place ID is fetched with `MKMapItemRequest`; otherwise search nearby EV-charger POIs. Automatic matching requires an Apple Place ID, EV-charger category, distance at most 100 meters, and either the same normalized catalog name or an Apple name beginning with the network's whole words. Exactly one candidate must qualify. Ambiguity retains catalog details and offers **Find charger in Apple Maps**, searching near the address. No arbitrary nearest candidate is chosen.
+
+A matched charger uses Apple's name in views that read `ChargerResult.name` and offers **Open in Apple Maps**, targeting the Place ID. Existing AFDC coordinates, connectors, food associations, and driving directions remain the catalog's. Saved stops retain their catalog name. Only the AFDC/coordinate-to-Place-ID mapping is persisted; fetched Apple names remain in memory for up to one day. Failed/ambiguous requests are retried after five minutes. Offline failures preserve a known place link, or the search fallback if no identity is known.
+
+AFDC 422960 (Mick Morgans Restaurant, 973 Providence Hwy, Sharon) has the user-verified Apple Place ID `IFA41AE26F2AD73EF` (Red E). The user confirmed the exact place link opens correctly. No availability counts are fetched or shown in Feed My EV; the link caption says availability is provided where available.
+
+Validation cases:
+- Red E matches RED_E, but Red Earth does not; ChargePoint matches ChargePoint Network.
+- Wrong network, missing names, nonfinite distances and distances over 100 meters do not qualify.
+- Two qualifying chargers must not select either automatically; non-charger POIs and missing Place IDs are excluded.
+- Opening the Sharon charger and its saved-stop details reaches the verified Red E place card.
+- A resolved Apple name updates charger details and results without changing ranking, notes or food associations.
+- Offline/failed lookup retains catalog details and a usable known link or search action.
+- Closing details during lookup does not update a different charger; re-opening can retry cancellation.
+- Relaunch retains identities, but fetches names afresh. No long-lived Apple-name cache is written.
+
+Name/distance checks run with `swiftc FeedMyEVTrip/Models/ChargerPlaceMatch.swift Tests/ChargerPlaceMatchChecks.swift -o /tmp/charger-place-checks && /tmp/charger-place-checks`. Live MapKit matching and the Apple Maps handoff require device validation.
+
+2026-12-07 simulator validation: live nearby search at the Sharon address returned AFDC 422960, and resolving its verified Place ID updated charger details to Red E. Captures are in `docs/screenshots/apple-maps-chargers/`. A temporary launch hook invoked the existing search/selection functions because desktop device control timed out; it was removed before committing. Opening the destination URL launched Maps, but first-run setup prevented verifying the place card or live status. Tap-through, saved-stop UI, automatic discovery of other stations, and offline behavior remain manual checks.

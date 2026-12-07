@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 How the app works today is in the [overview](OVERVIEW.md).
 
@@ -27,11 +27,15 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 **Out of scope for now**
 
 - Ratings and price, which would need a second data source such as Yelp or Google
-- Live charger availability
+- Live charger availability inside Feed My EV (charger details now link to Apple Maps to view availability where provided)
 - Battery level and range prediction
 - Multi-stop trips and CarPlay
 - Accounts, payments, StoreKit and iCloud sync
 - Visit history ("Been here") and advanced saved-stop sorting and filtering
+
+## Apple Maps charger listings (done)
+
+Implemented 2026-12-07: search and saved-charger details resolve an Apple EV-charger listing on demand, use its name when confidently matched, and link to its place card. Unmatched or ambiguous chargers offer a Maps search. Place IDs persist; Apple names stay in memory for up to one day. The user-verified Red E listing in Sharon is associated with AFDC station 422960. Simulator capture verified the live Sharon Place ID lookup and the charger-details action. Device validation of automatic discovery, offline fallback and the Maps availability display remains to be done.
 
 ## Dealership filter (done)
 
