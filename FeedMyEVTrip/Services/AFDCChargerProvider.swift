@@ -39,7 +39,16 @@ final class AFDCChargerProvider: ObservableObject, ChargerProvider {
             return snapshot
         }
         if let snapshot = snapshots.max(by: { $0.downloadedAt < $1.downloadedAt }) {
-            stations = snapshot.stations.filter(\.isEligible)
+            // Older on-device snapshots omitted facility types. Backfill known
+            // classifications by AFDC ID from the bundle without discarding newer data.
+            let bundledTypes = snapshots.last?.stations.reduce(into: [Int: String]()) { types, station in
+                types[station.id] = station.facilityType
+            } ?? [:]
+            stations = snapshot.stations.filter(\.isEligible).map { station in
+                var enriched = station
+                enriched.facilityType = station.facilityType ?? bundledTypes[station.id]
+                return enriched
+            }
             downloadedAt = snapshot.downloadedAt
             stationCount = stations.count
         }

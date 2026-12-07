@@ -32,6 +32,10 @@ The top priorities are food-type accuracy, cuisine preferences and 150 kW+ charg
 - Accounts, payments, StoreKit and iCloud sync
 - Visit history ("Been here") and advanced saved-stop sorting and filtering
 
+## Dealership filter (done)
+
+Preferences now has **Exclude dealership chargers**, on by default for nearby and route searches, including saved chargers identified in the catalog. Uses AFDC's `CAR_DEALER` facility type; unknown or incorrect tags can still let dealerships through. The bundled catalog retains facility types, and older device snapshots are supplemented by bundled metadata.
+
 ## Charger food cache (done)
 
 Implemented 2026-12-06: a one-day lookup cache in the Caches folder, food lookups that cover every food category so changing types needs no lookup, and a 30-day [charger food index](requirements/search/charger-food-index.md) of place IDs, food types and walking distances that skips dead spots and spends lookups on unknown spots. The index only helps places already searched, so the restaurant catalog is still needed for first searches. Once both exist, catalog counts give the first guess and the index corrects them from fresher Apple Maps results.

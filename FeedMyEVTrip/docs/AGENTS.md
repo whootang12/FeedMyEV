@@ -32,6 +32,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-06: Exclude dealership chargers is a persistent setting, on by default, for nearby and route searches.
+
 - 2026-12-06: Tapping a result's charger row or numbered pin zooms straight to the charger and its food; no View details step in between (this replaces the 2026-10-03 View details flow for results).
 
 - 2026-12-06: Driving detour is a setting (Preferences, search drawer, and stop window) with 3, 5, 10, and 15 minutes; the default is 5.

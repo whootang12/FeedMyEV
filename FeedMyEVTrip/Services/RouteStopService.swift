@@ -395,9 +395,9 @@ final class RouteStopService: ObservableObject {
             let charger = catalog.first(where: { $0.matches(saved) }) ?? saved
             if !savedCandidates.contains(where: { $0.matches(charger) }) { savedCandidates.append(charger) }
         }
-        let compatibleSaved = savedCandidates.filter { ChargerConnector.allows($0.connectorCodes) }
+        let compatibleSaved = savedCandidates.filter { $0.matchesChargerPreferences }
         var candidates: [Candidate] = catalog
-            .filter { bounds.contains(MKMapPoint($0.coordinate)) && ChargerConnector.allows($0.connectorCodes) }
+            .filter { bounds.contains(MKMapPoint($0.coordinate)) && $0.matchesChargerPreferences }
             .filter { charger in !compatibleSaved.contains { $0.matches(charger) } }
             .compactMap { charger in
                 let projection = geometry.projection(of: charger.coordinate)
@@ -520,12 +520,12 @@ final class RouteStopService: ObservableObject {
         progress = "Finding chargers near \(areaName)…"
         let found = try await AFDCChargerProvider.shared.chargers(in: region)
         try Task.checkCancellation()
-        let compatible = found.filter { ChargerConnector.allows($0.connectorCodes) }
+        let compatible = found.filter { $0.matchesChargerPreferences }
         if found.isEmpty {
             throw RouteFailure.message("No chargers found near \(areaName).")
         }
         if compatible.isEmpty {
-            throw RouteFailure.message("No chargers near \(areaName) match your connector preferences.")
+            throw RouteFailure.message("No chargers near \(areaName) match your charger preferences.")
         }
 
         let walk = taste.maximumWalkingMeters

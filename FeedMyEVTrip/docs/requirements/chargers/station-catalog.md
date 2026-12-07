@@ -36,6 +36,12 @@ The app loads the newer of the bundled snapshot and a previously downloaded snap
 
 The catalog is stale 30 days after its download date. A missing date is stale. Automatic refresh is attempted only when a search needs chargers, and at most once an hour while an older catalog is still available. A failed automatic refresh keeps the old stations and sets a warning.
 
+### R8. Dealership preference
+
+Preferences → Charger locations has **Exclude dealership chargers**, on by default for new and existing installs without an explicit value. It persists across launches and applies to the next nearby or route search. Exclude `facility_type = CAR_DEALER` before food lookups and ranking, including saved chargers matched to catalog metadata. Turning it off restores those chargers subject to the other filters. Saved records are not deleted. Unknown facility types remain eligible; do not infer dealerships from names.
+
+Keep facility types in bundled and downloaded snapshots. Older snapshots without the field must decode, with missing types filled from the bundled catalog by AFDC ID. Catalog eligibility/counts do not change with the preference.
+
 ## Test cases
 
 | ID | Covers | Type | Given | When | Then |
@@ -51,6 +57,16 @@ The catalog is stale 30 days after its download date. A missing date is stale. A
 | TC9 | R6 | Unit | The downloaded file is empty or the wrong version | The provider chooses a snapshot | That file is ignored |
 | TC10 | R7 | Unit | The download date is 30 days ago, and another is 29 days ago | Stale is evaluated | Only the 30-day snapshot is stale |
 | TC11 | R7 | Unit | Stations are already loaded and the last automatic attempt was under an hour ago | A search loads chargers | No new download starts, and the existing stations are returned |
+
+| TC12 | R8 | Unit | No stored preference | Evaluate dealer, non-dealer and unknown types | Only the dealer is excluded |
+| TC13 | R8 | Unit | Exclusion off, then on | Evaluate a dealer each time | Allowed off and excluded on |
+| TC14 | R8 | Unit | AFDC dealership record | Decode and snapshot round-trip | Facility type retained and station still catalog-eligible |
+| TC15 | R8 | Unit | Old snapshot without facility type | Decode | Succeeds with unknown type |
+| TC16 | R8 | Integration | Older downloaded snapshot and tagged bundled station with same ID | Load catalog | Bundled classification fills missing type |
+| TC17 | R8 | Integration | Dealer, saved dealer, other and unknown chargers | Search nearby and route with each toggle state | Dealers excluded only when enabled; no saved-dealer bypass |
+| TC18 | R8 | UI | Fresh install | Open Preferences, toggle off, relaunch | Starts on; explicit off persists |
+
+TC12–TC15 are covered by the standalone checks. TC16–TC18 also require app-level validation.
 
 TC1–TC6 are partly covered by `Tests/AFDCCatalogChecks.swift`.
 

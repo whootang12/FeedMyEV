@@ -12,6 +12,7 @@ struct AFDCStation: Codable, Identifiable {
     let longitude: Double?
     let fuelTypeCode: String?
     let accessCode: String?
+    var facilityType: String? = nil
     let statusCode: String?
     let evDcFastNum: Int?
     let evConnectorTypes: [String]?
@@ -75,5 +76,16 @@ enum AFDCCatalogError: LocalizedError {
         case .incomplete: return "AFDC returned an incomplete catalog. Your previous download was kept."
         case .keyStorage: return "The API key couldn’t be saved securely. Please try again."
         }
+    }
+}
+
+/// Unknown facility types stay eligible; avoid guessing from station names.
+enum DealershipFilter {
+    static let storageKey = "charger.excludeDealerships"
+    static let defaultValue = true
+
+    static func allows(_ facilityType: String?, defaults: UserDefaults = .standard) -> Bool {
+        let excludes = defaults.object(forKey: storageKey) as? Bool ?? defaultValue
+        return !excludes || facilityType != "CAR_DEALER"
     }
 }

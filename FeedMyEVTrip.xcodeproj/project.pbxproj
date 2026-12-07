@@ -40,6 +40,7 @@
 				"docs/requirements/search/search-experience.md",
 				"docs/requirements/search/type-ahead.md",
 				docs/ROADMAP.md,
+				"docs/screenshots/dealership-setting.png",
 			);
 			target = 000000000000000100000000 /* FeedMyEVTrip */;
 		};

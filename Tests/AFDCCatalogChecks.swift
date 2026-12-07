@@ -39,6 +39,30 @@ precondition(ChargerConnector.allows(["J1772COMBO", "TESLA"], defaults: prefs))
 precondition(!ChargerConnector.allows(["J1772COMBO"], defaults: prefs))
 precondition(ChargerConnector.allows(["J1772"], defaults: prefs))
 
+prefs.removeObject(forKey: DealershipFilter.storageKey)
+precondition(!DealershipFilter.allows("CAR_DEALER", defaults: prefs), "Dealership exclusion defaults on")
+precondition(DealershipFilter.allows(nil, defaults: prefs))
+precondition(DealershipFilter.allows("SHOPPING_CENTER", defaults: prefs))
+prefs.set(false, forKey: DealershipFilter.storageKey)
+precondition(DealershipFilter.allows("CAR_DEALER", defaults: prefs), "Turning exclusion off restores dealerships")
+prefs.set(true, forKey: DealershipFilter.storageKey)
+precondition(!DealershipFilter.allows("CAR_DEALER", defaults: prefs))
+prefs.removePersistentDomain(forName: "ChargerConnectorChecks")
+
+var dealer = records[0]
+dealer["facility_type"] = "CAR_DEALER"
+payload["fuel_stations"] = [dealer]
+payload["total_results"] = 1
+let dealership = try AFDCPayload.decodeComplete(JSONSerialization.data(withJSONObject: payload))[0]
+precondition(dealership.facilityType == "CAR_DEALER")
+precondition(dealership.isEligible, "Keep dealerships in the catalog so the setting is reversible")
+let roundTrip = try JSONDecoder().decode(AFDCStation.self, from: JSONEncoder().encode(dealership))
+precondition(roundTrip.facilityType == "CAR_DEALER", "Persist facility metadata in downloaded snapshots")
+var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(dealership)) as! [String: Any]
+legacy.removeValue(forKey: "facilityType")
+let oldStation = try JSONDecoder().decode(AFDCStation.self, from: JSONSerialization.data(withJSONObject: legacy))
+precondition(oldStation.facilityType == nil, "Older snapshots must still decode")
+
 print("AFDC catalog checks passed")
     }
 }

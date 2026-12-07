@@ -7,6 +7,9 @@ struct FoodPreferencesView: View {
     @AppStorage(DrivingDetour.storageKey)
     private var maximumDetour = DrivingDetour.defaultMinutes
 
+    @AppStorage(DealershipFilter.storageKey)
+    private var excludesDealerships = DealershipFilter.defaultValue
+
     private let foodTypes = FoodTypeSettings()
 
     @AppStorage(ChargerConnector.ccs.storageKey)
@@ -35,6 +38,13 @@ struct FoodPreferencesView: View {
                     Text("Charger connectors")
                 } footer: {
                     Text("A stop is included when it has at least one selected connector. At least one type must remain selected.")
+                }
+                Section {
+                    Toggle("Exclude dealership chargers", isOn: $excludesDealerships)
+                } header: {
+                    Text("Charger locations")
+                } footer: {
+                    Text("Hide chargers AFDC identifies as car dealerships in nearby and route searches. Locations without a facility type may still appear. Applies to your next search.")
                 }
                 Section {
                     Picker("Maximum walk", selection: $maximumWalkingMinutes) {
