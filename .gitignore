@@ -1,2 +1,5 @@
 # Food-type report web app URL, bundled into local builds only. Anyone with it can add rows to the report sheet.
 FeedMyEVTrip/Resources/FoodReportEndpoint.txt
+
+# Local Xcode user preferences and window state.
+xcuserdata/

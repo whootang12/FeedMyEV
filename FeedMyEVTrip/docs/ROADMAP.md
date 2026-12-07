@@ -4,13 +4,14 @@ Last updated: 2026-12-06
 
 How the app works today is in the [overview](OVERVIEW.md).
 
-The top priorities are food-type accuracy, cuisine preferences and 150 kW+ charging.
+The first priority is restoring App Store Connect uploads, followed by food-type accuracy, cuisine preferences and 150 kW+ charging.
 
 **Top priorities**
 
-1. **Food-type accuracy** — use reports from Report wrong food type, collected in the [report sheet](https://docs.google.com/spreadsheets/d/13NKNhiEyEvelGsJREVcjPvY86XWqsDQJs4Fq6cuiyEM/edit), to fix the chain and keyword lists.
-2. **Cuisine preferences** — choose cuisines you like or want to avoid (for example Thai and Mexican, no burgers), and have results match. This is the only "smarter food" work planned for now. Apple Maps has no cuisine label, so the likely approach is searching Apple Maps by cuisine name ("Thai restaurant") around each charging spot.
-3. **Fast-charging filter** — show only chargers that can charge at 150 kW or more, and optionally filter by network. The AFDC catalog lists connectors per station, not per stall, so power needs checking.
+1. **Fix App Store Connect uploads** — investigate why Xcode cannot upload to App Store Connect/TestFlight. The signed archive succeeds, but upload fails with “App Store Connect access for X36HA4FGA6 is required.” Check the Apple account sign-in and team access in Xcode, resolve the cause, and verify a successful TestFlight upload.
+2. **Food-type accuracy** — use reports from Report wrong food type, collected in the [report sheet](https://docs.google.com/spreadsheets/d/13NKNhiEyEvelGsJREVcjPvY86XWqsDQJs4Fq6cuiyEM/edit), to fix the chain and keyword lists.
+3. **Cuisine preferences** — choose cuisines you like or want to avoid (for example Thai and Mexican, no burgers), and have results match. This is the only "smarter food" work planned for now. Apple Maps has no cuisine label, so the likely approach is searching Apple Maps by cuisine name ("Thai restaurant") around each charging spot.
+4. **Fast-charging filter** — show only chargers that can charge at 150 kW or more, and optionally filter by network. The AFDC catalog lists connectors per station, not per stall, so power needs checking.
 
 **Later**
 
