@@ -12,7 +12,7 @@ struct ChargerResult: Identifiable {
     let facilityType: String?
 
     var matchesChargerPreferences: Bool {
-        ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType)
+        ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType, stationName: mapItem.name ?? "")
     }
 
     init(mapItem: MKMapItem, placeIdentifier: String? = nil, afdcStationID: Int? = nil, metadataSummary: String? = nil, connectorCodes: Set<String> = [], facilityType: String? = nil) {
@@ -57,7 +57,7 @@ struct ChargerResult: Identifiable {
     }
 
     var name: String {
-        mapItem.name ?? "EV Charger"
+        ChargerMapsResolver.shared.name(for: self) ?? mapItem.name ?? "EV Charger"
     }
 
     var coordinate: CLLocationCoordinate2D {

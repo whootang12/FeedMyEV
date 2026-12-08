@@ -353,6 +353,10 @@ struct SearchView: View {
                                 onViewDetails: showStopDetails,
                                 onSelectFood: selectFoodDetails
                             )
+                            if let selectedCharger {
+                                ChargerMapsLink(charger: selectedCharger)
+                                    .padding(.horizontal)
+                            }
                         }
                     }
                 }
@@ -1116,11 +1120,11 @@ struct SearchView: View {
 
     private func insertSavedCharger(_ charger: ChargerResult, note: String) {
         let stop = SavedStop(
-            chargerName: charger.name,
+            chargerName: charger.mapItem.name ?? "EV Charger",
             address: charger.address,
             latitude: charger.coordinate.latitude,
             longitude: charger.coordinate.longitude,
-            mapItemIdentifier: charger.placeIdentifier,
+            mapItemIdentifier: ChargerMapsResolver.shared.identifier(for: charger),
             afdcStationID: charger.afdcStationID,
             foodNames: [],
             nearbyFood: savedNearbyFood,

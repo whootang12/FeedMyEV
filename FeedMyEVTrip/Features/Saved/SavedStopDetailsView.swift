@@ -42,14 +42,14 @@ struct SavedStopDetailsView: View {
                     latitudinalMeters: 1_500,
                     longitudinalMeters: 1_500
                 )), interactionModes: []) {
-                    Marker(stop.chargerName, systemImage: "bolt.fill", coordinate: coordinate)
+                    Marker(ChargerResult(savedStop: stop).name, systemImage: "bolt.fill", coordinate: coordinate)
                         .tint(.green)
                 }
                 .frame(height: 220)
                 .listRowInsets(EdgeInsets())
                 .accessibilityLabel("Map showing \(stop.chargerName)")
 
-                Label(stop.chargerName, systemImage: "bolt.fill")
+                Label(ChargerResult(savedStop: stop).name, systemImage: "bolt.fill")
                     .font(.title2.weight(.semibold))
 
                 if !stop.address.isEmpty {
@@ -74,11 +74,7 @@ struct SavedStopDetailsView: View {
                     Label("Driving directions", systemImage: "arrow.triangle.turn.up.right.diamond")
                 }
 
-                Button {
-                    mapItem.openInMaps()
-                } label: {
-                    Label("Open in Apple Maps", systemImage: "map")
-                }
+                ChargerMapsLink(charger: ChargerResult(savedStop: stop))
             }
             .tint(.green)
 

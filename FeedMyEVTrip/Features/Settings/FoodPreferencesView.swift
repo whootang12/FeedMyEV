@@ -44,7 +44,7 @@ struct FoodPreferencesView: View {
                 } header: {
                     Text("Charger locations")
                 } footer: {
-                    Text("Hide chargers AFDC identifies as car dealerships in nearby and route searches. Locations without a facility type may still appear. Applies to your next search.")
+                    Text("Hide chargers tagged as dealerships or whose names include a car brand, except Tesla and Rivian. Name matching can also hide non-dealer locations. Applies to your next nearby or route search.")
                 }
                 Section {
                     Picker("Maximum walk", selection: $maximumWalkingMinutes) {

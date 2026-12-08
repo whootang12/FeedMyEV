@@ -79,13 +79,39 @@ enum AFDCCatalogError: LocalizedError {
     }
 }
 
-/// Unknown facility types stay eligible; avoid guessing from station names.
+/// Derived dealership classification supplements, but never overwrites, AFDC metadata.
 enum DealershipFilter {
     static let storageKey = "charger.excludeDealerships"
     static let defaultValue = true
 
-    static func allows(_ facilityType: String?, defaults: UserDefaults = .standard) -> Bool {
+    // Tesla and Rivian operate standalone charging networks, so their names alone
+    // are not dealership evidence. An explicit CAR_DEALER tag still applies.
+    private static let manufacturerNames = [
+        "acura", "alfa romeo", "aston martin", "audi", "bentley", "bmw",
+        "buick", "cadillac", "chevrolet", "chevy", "chrysler", "dodge",
+        "ferrari", "fiat", "fisker", "ford", "genesis", "gmc", "honda",
+        "hyundai", "infiniti", "jaguar", "jeep", "kia", "lamborghini",
+        "land rover", "range rover", "lexus", "lincoln", "lotus", "lucid",
+        "maserati", "mazda", "mclaren", "mercedes", "mini", "mitsubishi",
+        "nissan", "polestar", "pontiac", "porsche", "ram", "rolls royce",
+        "saab", "saturn", "scion", "smart", "subaru", "suzuki", "toyota",
+        "vinfast", "volkswagen", "volvo", "vw"
+    ]
+
+    static func isDealership(facilityType: String?, stationName: String) -> Bool {
+        if facilityType == "CAR_DEALER" { return true }
+        let name = " " + normalized(stationName) + " "
+        return manufacturerNames.contains { name.contains(" " + $0 + " ") }
+    }
+
+    private static func normalized(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .joined(separator: " ")
+    }
+
+    static func allows(_ facilityType: String?, stationName: String = "", defaults: UserDefaults = .standard) -> Bool {
         let excludes = defaults.object(forKey: storageKey) as? Bool ?? defaultValue
-        return !excludes || facilityType != "CAR_DEALER"
+        return !excludes || !isDealership(facilityType: facilityType, stationName: stationName)
     }
 }

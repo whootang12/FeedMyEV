@@ -1,0 +1,14 @@
+Improved dealership filtering
+- Exclude dealership chargers now also checks charger names for car brands such as Ford, Chevy/Chevrolet, Audi, BMW, and others, even when the catalog's dealership flag is missing.
+- Tesla and Rivian names alone remain eligible. An explicit dealership tag or another manufacturer's name still excludes the location.
+- Matching uses whole words, so Ford does not match Rockford. Turning the setting off restores both catalog-tagged and name-matched chargers.
+
+Apple Maps charger links
+- Charger details and saved-charger details can open the actual Apple Maps charger listing to check details and availability where provided.
+- Confidently matched chargers display Apple's name; uncertain matches offer a Maps search. The Sharon location at 973 Providence Hwy resolves from Mick Morgans Restaurant to Red E.
+
+Please test
+- Search nearby and along a route with Exclude dealership chargers on, then off.
+- Confirm known dealerships disappear with the setting on and Tesla/Rivian standalone chargers remain.
+- Check saved chargers and the Apple Maps link from charger details.
+- Report locations incorrectly hidden by a brand-like name, or dealerships that still appear. Name matching is a heuristic and may hide unrelated places named Lincoln, Smart, or other brand words.

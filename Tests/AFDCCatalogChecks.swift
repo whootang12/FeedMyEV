@@ -47,6 +47,16 @@ prefs.set(false, forKey: DealershipFilter.storageKey)
 precondition(DealershipFilter.allows("CAR_DEALER", defaults: prefs), "Turning exclusion off restores dealerships")
 prefs.set(true, forKey: DealershipFilter.storageKey)
 precondition(!DealershipFilter.allows("CAR_DEALER", defaults: prefs))
+for name in ["Herb Chambers Ford", "CHEVY DC FAST", "Audi—Sharon", "BMW_Station_1", "Mercedes-Benz", "Land Rover", "Alfa-Romeo", "VW Charging", "Toyota / Tesla Supercharger"] {
+    precondition(DealershipFilter.isDealership(facilityType: nil, stationName: name), "Recognize manufacturer: \(name)")
+    precondition(!DealershipFilter.allows("PUBLIC", stationName: name, defaults: prefs))
+}
+for name in ["Tesla Supercharger", "Rivian Adventure Network", "Oxford Plaza", "Rockford Parking", "Auditorium", "Kiawah Island", "RAMADA", "", "Community Charging"] {
+    precondition(!DealershipFilter.isDealership(facilityType: nil, stationName: name), "Avoid false substring match: \(name)")
+}
+precondition(DealershipFilter.isDealership(facilityType: "CAR_DEALER", stationName: "Tesla"))
+prefs.set(false, forKey: DealershipFilter.storageKey)
+precondition(DealershipFilter.allows(nil, stationName: "Ford", defaults: prefs), "Toggle restores inferred dealerships")
 prefs.removePersistentDomain(forName: "ChargerConnectorChecks")
 
 var dealer = records[0]

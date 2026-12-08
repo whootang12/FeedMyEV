@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 How the app works today is in the [overview](OVERVIEW.md).
 
@@ -27,15 +27,19 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 **Out of scope for now**
 
 - Ratings and price, which would need a second data source such as Yelp or Google
-- Live charger availability
+- Live charger availability inside Feed My EV (charger details now link to Apple Maps to view availability where provided)
 - Battery level and range prediction
 - Multi-stop trips and CarPlay
 - Accounts, payments, StoreKit and iCloud sync
 - Visit history ("Been here") and advanced saved-stop sorting and filtering
 
+## Apple Maps charger listings (done)
+
+Implemented 2026-12-07: search and saved-charger details resolve an Apple EV-charger listing on demand, use its name when confidently matched, and link to its place card. Unmatched or ambiguous chargers offer a Maps search. Place IDs persist; Apple names stay in memory for up to one day. The user-verified Red E listing in Sharon is associated with AFDC station 422960. Simulator capture verified the live Sharon Place ID lookup and the charger-details action. Device validation of automatic discovery, offline fallback and the Maps availability display remains to be done.
+
 ## Dealership filter (done)
 
-Preferences now has **Exclude dealership chargers**, on by default for nearby and route searches, including saved chargers identified in the catalog. Uses AFDC's `CAR_DEALER` facility type; unknown or incorrect tags can still let dealerships through. The bundled catalog retains facility types, and older device snapshots are supplemented by bundled metadata.
+Preferences now has **Exclude dealership chargers**, on by default for nearby and route searches, including saved chargers identified in the catalog. Uses AFDC's `CAR_DEALER` facility type plus manufacturer names in catalog/saved charger names. Whole-word matching includes aliases such as Chevy and VW; Tesla and Rivian names alone are exempt. This heuristic can hide non-dealer locations named for brands (for example Lincoln), and dealers without a known brand or AFDC tag may still appear. The bundled catalog retains facility types, and older device snapshots are supplemented by bundled metadata.
 
 ## Charger food cache (done)
 

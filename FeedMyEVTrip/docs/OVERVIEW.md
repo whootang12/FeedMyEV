@@ -1,6 +1,6 @@
 # Overview
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 Feed My EV Trip finds places you'd want to eat that have a fast charger within walking distance — not chargers that happen to have food. It is a personal road-trip app, tested through TestFlight.
 
@@ -32,7 +32,7 @@ There are two ways to search:
 
 Both follow the same steps:
 
-1. Find DC-fast chargers in the area that have one of your connectors, excluding AFDC-tagged dealerships by default.
+1. Find DC-fast chargers in the area that have one of your connectors, excluding AFDC-tagged dealerships and stations with manufacturer names by default (except Tesla and Rivian names alone).
 2. Look for your saved restaurant locations and saved chains nearby.
 3. Check food within your walking limit of each charging spot, leaving out food types you turned off and chains you hid. Up to 16 spots are looked up in Apple Maps per search, to stay inside its limits. Spots looked up in the last day don't count, and spots the app remembers as having no food within the walk are skipped.
 4. Drop chargers with no food you'd want. Saved chargers stay, marked as having no matching food.
@@ -49,8 +49,9 @@ Each result leads with its best restaurant and the walk to it, then arrival time
 | Food preferences | Walking limit of 5 (default), 10 or 15 minutes (straight-line estimate). Food types to include. Hidden chains. |
 | Driving detour | The most extra driving a route stop may add: 3, 5 (default), 10 or 15 minutes. In Preferences and the search drawer. |
 | Saved restaurants | Save a whole chain or one location, with a note per location. Saved ones rank first and are never filtered out. |
-| Chargers | Bundled federal AFDC catalog of U.S. public DC-fast stations, refreshed every 30 days. Filter by CCS, NACS and CHAdeMO. Exclude dealership chargers is on by default in Preferences. |
+| Chargers | Bundled federal AFDC catalog of U.S. public DC-fast stations, refreshed every 30 days. Filter by CCS, NACS and CHAdeMO. Exclude dealership chargers is on by default in Preferences; it uses AFDC tags plus whole-word car-brand names, except Tesla and Rivian names alone. |
 | Route search | Stop window in hours or miles, a detour limit, and real driving times for the top candidates. |
+| Apple Maps charger listings | Opening charger details looks for a confident Apple EV-charger match. Matched chargers use Apple’s name for the session and open its actual place card; unmatched chargers offer a Maps search. Availability is viewed in Apple Maps where provided. |
 | Saved chargers | List and map with notes. Considered when they fit the trip or area and charger preferences. |
 | Restaurant details | Address, phone, website, walking directions in Apple Maps, Google Maps and Yelp links. Save or hide the chain. |
 | Destination search | Suggestions as you type a destination. |
