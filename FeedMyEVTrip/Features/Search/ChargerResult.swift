@@ -10,12 +10,19 @@ struct ChargerResult: Identifiable {
     let metadataSummary: String?
     let connectorCodes: Set<String>
     let facilityType: String?
+    let networkName: String?
+    let accessNotes: String?
+
+    var network: ChargingNetwork? { ChargingNetwork(catalogName: networkName) }
+    var teslaAccess: TeslaAccess { TeslaAccess.classify(network: networkName, notes: accessNotes) }
 
     var matchesChargerPreferences: Bool {
-        ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType, stationName: mapItem.name ?? "")
+        teslaAccess.allows() && ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType, stationName: mapItem.name ?? "")
     }
 
-    init(mapItem: MKMapItem, placeIdentifier: String? = nil, afdcStationID: Int? = nil, metadataSummary: String? = nil, connectorCodes: Set<String> = [], facilityType: String? = nil) {
+    init(mapItem: MKMapItem, placeIdentifier: String? = nil, afdcStationID: Int? = nil, metadataSummary: String? = nil, connectorCodes: Set<String> = [], facilityType: String? = nil, networkName: String? = nil, accessNotes: String? = nil) {
+        self.networkName = networkName
+        self.accessNotes = accessNotes
         self.facilityType = facilityType
         self.afdcStationID = afdcStationID
         self.metadataSummary = metadataSummary
@@ -36,7 +43,9 @@ struct ChargerResult: Identifiable {
             afdcStationID: station.id,
             metadataSummary: station.summary,
             connectorCodes: Set(station.evConnectorTypes ?? []),
-            facilityType: station.facilityType
+            facilityType: station.facilityType,
+            networkName: station.evNetwork,
+            accessNotes: station.accessDaysTime
         )
     }
 
@@ -46,7 +55,14 @@ struct ChargerResult: Identifiable {
             address: MKAddress(fullAddress: savedStop.address, shortAddress: nil)
         )
         item.name = savedStop.chargerName
-        self.init(mapItem: item, placeIdentifier: savedStop.mapItemIdentifier, afdcStationID: savedStop.afdcStationID)
+        let station = AFDCChargerProvider.shared.station(id: savedStop.afdcStationID)
+        self.init(mapItem: item, placeIdentifier: savedStop.mapItemIdentifier,
+                  afdcStationID: savedStop.afdcStationID,
+                  metadataSummary: station?.summary,
+                  connectorCodes: Set(station?.evConnectorTypes ?? []),
+                  facilityType: station?.facilityType,
+                  networkName: station?.evNetwork,
+                  accessNotes: station?.accessDaysTime)
     }
 
     func matches(_ other: ChargerResult) -> Bool {

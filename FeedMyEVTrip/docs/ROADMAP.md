@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 How the app works today is in the [overview](OVERVIEW.md).
 
@@ -32,6 +32,14 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 - Multi-stop trips and CarPlay
 - Accounts, payments, StoreKit and iCloud sync
 - Visit history ("Been here") and advanced saved-stop sorting and filtering
+
+## Charging-network links and Tesla access
+
+Implemented 2026-12-08: **Hide Tesla-only chargers** defaults on for nearby and route searches. Explicit AFDC access sentences distinguish Tesla-only, NACS partner, and all-vehicle sites; unknown or contradictory notes remain unconfirmed and visible. The refreshed starter catalog includes access notes and network IDs. Saved-charger details use catalog metadata by AFDC ID.
+
+Charger details retain Apple Maps and add network actions for Tesla, ChargePoint, Electrify America, EVgo, Rivian, FLO, and SWTCH, plus copying the charger name/address. Tesla tries its app scheme; ChargePoint and SWTCH try registered universal links, with website fallback. Rivian, FLO, Electrify America, and EVgo currently offer explicitly labeled website actions. No station-specific app route is promised.
+
+Remaining: verify installed-app handoffs and missing-app fallbacks on iPhone; establish supported app routes for the four website-only networks and station-specific routes where available. Link registration is evidence of association, not proof of the destination screen. Details and test cases are in [station catalog](requirements/chargers/station-catalog.md).
 
 ## Apple Maps charger listings (done)
 

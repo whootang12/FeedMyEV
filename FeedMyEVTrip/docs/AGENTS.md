@@ -32,6 +32,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-08: Include Rivian, FLO, and SWTCH alongside Tesla, ChargePoint, Electrify America, and EVgo when investigating charging-network app links.
+
 - 2026-12-07: Include build-specific TestFlight release notes (What to Test) every time a build is requested. Update `docs/TestFlight/WhatToTest.en-US.txt` before committing; the root TestFlight link makes it available to Xcode Cloud.
 
 - 2026-12-07: Also classify chargers as dealerships when their catalog/saved name contains a car manufacturer name (including aliases such as Chevy). Tesla and Rivian names alone are exempt because they operate standalone chargers; explicit dealership tags still apply.

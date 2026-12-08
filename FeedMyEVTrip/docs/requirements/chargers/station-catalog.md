@@ -108,3 +108,34 @@ Name/distance checks run with `swiftc FeedMyEVTrip/Models/ChargerPlaceMatch.swif
 - Tesla Supercharger and Rivian Adventure Network remain eligible unless explicitly dealer-tagged; Toyota / Tesla still matches Toyota.
 - Turning the setting off restores inferred dealerships. Saved candidates follow the same name rule; saved records are not deleted.
 - These name/toggle cases are covered by the standalone catalog checks. Nearby and route UI behavior still needs device validation.
+
+## Network handoff and Tesla-only filtering (2026-12-08)
+
+- Retain `access_days_time` and `ev_network_ids` in bundled and downloaded catalogs. Network station IDs can be strings or arrays in AFDC responses; accept both. Older snapshots without these fields still decode.
+- **Hide Tesla-only chargers**, on by default in Preferences, excludes only Tesla-network records with the complete AFDC sentence “Open to Teslas only.” Match case-insensitively. Conflicting access sentences or missing notes mean unknown, not permission to charge. NACS partner and all-vehicle notes have distinct labels; neither guarantees compatibility with the person's vehicle.
+- Apply the preference before food lookups in nearby and route search. Saved route candidates use current catalog metadata; viewing a saved stop remains possible regardless of search filters. Saved details resolve metadata by AFDC ID. Saved chargers without a matching ID do not get an inferred network from their name.
+- Preserve Apple Maps. Add network actions and a user-triggered copy of the catalog name/address. Tesla attempts `tesla://`; ChargePoint attempts `https://na.chargepoint.com/charge_point`; SWTCH attempts `https://charge.swtchenergy.com`. HTTPS app attempts use `universalLinksOnly`, followed by an ordinary website open on failure. Failed website opens show an alert. No automatic charging, account access, or payment action occurs.
+- Rivian, FLO, Electrify America, and EVgo use labeled **Visit [network]** website actions until a usable app route is established. No guessed station URL or AFDC ID substitution. Network aliases include `RIVIAN_ADVENTURE` and `eVgo Network` from the live feed. Unsupported networks retain Apple Maps only.
+
+Evidence checked 2026-12-08:
+- [AFDC field documentation](https://afdc.energy.gov/data_download/alt_fuel_stations_format) and a complete public API download: access notes explicitly distinguish Tesla-only, NACS partner, and all-vehicle sites. Snapshot refreshed from that download; no API key is bundled.
+- [Tesla access guidance](https://www.tesla.com/support/charging/supercharging-other-evs) and [reported app scheme](https://www.notateslaapp.com/tesla-app-updates/version/4.47.5/release-notes). Tesla app launch is not a verified station route.
+- [ChargePoint association](https://na.chargepoint.com/.well-known/apple-app-site-association) includes `/charge_point*`; [SWTCH association](https://charge.swtchenergy.com/.well-known/apple-app-site-association) includes all paths. These files were fetched and inspected.
+- Rivian's association only includes `/mobile/*`; FLO's requires a `destination` query. Neither establishes a documented charger route. [Rivian charging](https://rivian.com/experience/charging), [FLO app](https://www.flo.com/products/software/flo-mobile-app/), [Electrify America app](https://www.electrifyamerica.com/mobile-app/), and [EVgo app](https://www.evgo.com/download-app/) provide fallbacks.
+
+Automated checks:
+
+```sh
+swiftc FeedMyEVTrip/Models/AFDCStation.swift FeedMyEVTrip/Models/ChargingNetwork.swift Tests/ChargingNetworkChecks.swift -o /tmp/charging-network-checks
+/tmp/charging-network-checks
+```
+
+Covers default/on/off exclusion, unknown/negative/conflicting notes, all seven network aliases, unknown networks, string/array IDs, API decoding, snapshot round trips and bundled catalog eligibility/uniqueness/access coverage.
+
+Manual acceptance cases (device handoffs remain unverified):
+- Toggle the filter and repeat nearby and route searches around known Tesla-only sites; restore them when off. NACS partner sites remain visible. Confirm saved route candidates follow the filter without deleting saves.
+- Open search and saved details for each supported network. Check access labels, copy/paste name/address, and Apple Maps.
+- With Tesla, ChargePoint and SWTCH installed, verify the handoff destination. Without them, verify the website opens. Check all four website-only actions. No action claims to select a charger automatically.
+- Check unsupported networks and older saved stops without AFDC IDs: Apple Maps remains usable and no guessed network action appears.
+
+Validation 2026-12-08: standalone catalog and network/access checks passed; Debug iOS Simulator build passed (existing ChargerFoodIndex actor-isolation warnings remain). Installed and launched in the booted simulator. New-screen tap-through was blocked by unavailable simulator UI control and an existing Maps permission prompt; installed-network-app handoffs require an iPhone.
