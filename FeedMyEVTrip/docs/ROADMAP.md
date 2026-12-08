@@ -33,40 +33,12 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 - Accounts, payments, StoreKit and iCloud sync
 - Visit history ("Been here") and advanced saved-stop sorting and filtering
 
-## Restaurant-count map pins (planned)
+## Restaurant-count map pins (done)
 
-Planned 2026-12-08, not started. Result pins will show how many matching restaurants are within a walk of that charger instead of the result's list number. A pin reading 4 means four places to eat that you'd want, so you can see the best-fed spots at a glance.
-
-**Behavior**
-
-- The count is the charger's own matching food: places within the walking limit that pass food types, hidden chains and saved places (`RouteStop.food.count`). It equals the total in that charger's carousel (“1 of 4 places to eat”).
-- Chargers folded into one result (same lead restaurant) each show their own count, not a shared number.
-- The color and states stay the same: yellow for saved food, orange for other food, paler once opened until the next search, larger when selected.
-- A result with no matching food (a saved charger kept without food) shows the bookmark charger pin instead of “0”.
-- Counts of 1 to 99 are shown exactly; larger counts show “99+”. Two-digit counts widen the circle into a capsule.
-- Hiding a chain from restaurant details lowers the counts on the map right away.
-- VoiceOver reads “Taco Spot, 4 places to eat within a walk, near Electrify America, viewed”.
-- List cards drop the result number and show the same count badge as their lead charger's pin, so a card and its pin still look alike. (See open questions.)
-
-**Implementation** (line numbers are approximate)
-
-1. `Features/Search/RouteStopCard.swift`: rename `ResultNumberBadge` to `RestaurantCountBadge(count:color:isSeen:size:)`. Show `99+` above 99 and use a capsule with a minimum width of `size` so two digits fit. Keep `color(for:isSavedCharger:)`.
-2. `RouteStopCard`: replace `number: Int?` with the badge driven by `stop.food.count`, shown only when the stop has food.
-3. `Features/Search/SearchView.swift` `mapView` (about line 176): drop `let numbers = resultNumbers`. For a charger with a `routeStop` whose food isn't empty, draw `RestaurantCountBadge(count: stop.food.count, …)`. Remove the `fork.knife` branch, which numbering made unreachable. A result stop without food gets the bookmark/bolt pin but still calls `previewResult`; a charger with no stop keeps `select`.
-4. Delete `resultNumbers` (about line 947) and remove `number: index + 1` from the results list (about line 433). Use `ForEach(RouteStop.onePerRestaurant(currentStops))` without `enumerated()`.
-5. Update the docs: the Food-first results row in `OVERVIEW.md`; R20 and TC24 in `requirements/search/search-experience.md` (“numbered pin” → count pin); “Map pins show the restaurant” in `requirements/search/nearby-search.md`; and mark the 2026-12-06 numbering entry in `AGENTS.md` as replaced.
-6. Add test cases to `search-experience.md`:
-   - A pin's count equals its carousel total.
-   - Two folded chargers with 3 and 5 places show 3 and 5.
-   - Hiding a chain present at a charger lowers that pin's count by one.
-   - A saved charger kept without food shows the bookmark pin and opens its result.
-   - 120 matching places show “99+”.
-
-**Verify:** build for the simulator and run a nearby search in a dense area (more than 9 places) and on a highway route. Check that the pins are readable in light and dark mode, that paler seen pins still read, that capsules don't crowd overlapping pins more than circles did, and that the VoiceOver labels are right. Overlap in dense areas can only be judged on a device.
+Implemented 2026-12-08: result pins show how many matching places to eat are within a walk of each charger instead of the result's list number, and result cards show the same count badge. Behavior and test cases are in [R21 of the search experience](requirements/search/search-experience.md). Readability of crowded capsule pins in dense areas still needs checking on a device.
 
 **Open questions**
 
-- [ ] With numbers gone, should list cards show the count badge (recommended) or no badge at all?
 - [ ] Should a pin with only one place to eat look different, for example smaller, to push people toward spots with choice?
 - [ ] Should results be sorted by count anywhere, or should count stay display-only while the best match still drives order?
 

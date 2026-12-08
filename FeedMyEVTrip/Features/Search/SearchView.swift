@@ -173,41 +173,31 @@ struct SearchView: View {
                 Marker("Start", systemImage: "play.fill", coordinate: results.startCoordinate).tint(.blue)
                 Marker("Destination: \(results.destinationName)", systemImage: "flag.checkered", coordinate: results.destinationCoordinate).tint(.red)
             }
-            let numbers = resultNumbers
             ForEach(chargers) { charger in
-                if let number = numbers[charger.id] {
-                    let stop = routeStop(for: charger)
+                let stop = routeStop(for: charger)
+                if let stop, !stop.food.isEmpty {
                     let isSeen = seenChargerIDs.contains(charger.id)
-                    let title = stop?.bestFood?.name ?? charger.name
+                    let title = stop.bestFood?.name ?? charger.name
                     Annotation(title, coordinate: charger.coordinate) {
                         Button { previewResult(charger) } label: {
-                            ResultNumberBadge(
-                                number: number,
-                                color: ResultNumberBadge.color(for: stop, isSavedCharger: isSaved(charger)),
+                            RestaurantCountBadge(
+                                count: stop.food.count,
+                                color: RestaurantCountBadge.color(for: stop, isSavedCharger: isSaved(charger)),
                                 isSeen: isSeen,
                                 size: selectedCharger?.id == charger.id ? 40 : 30
                             )
                             .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Result \(number): \(title), near \(charger.name)\(isSeen ? ", viewed" : "")")
-                    }
-                } else if let food = routeStop(for: charger)?.bestFood {
-                    Annotation(food.name, coordinate: charger.coordinate) {
-                        Button { previewResult(charger) } label: {
-                            Image(systemName: food.match == .preferredType ? "fork.knife.circle.fill" : "star.circle.fill")
-                                .font(selectedCharger?.id == charger.id ? .largeTitle : .title)
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, food.match == .preferredType ? .orange : .yellow)
-                                .padding(4)
-                                .background(.black.opacity(0.7), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Select \(food.name), near \(charger.name)")
+                        .accessibilityLabel("\(title), \(RestaurantCountBadge.spokenCount(stop.food.count)), near \(charger.name)\(isSeen ? ", viewed" : "")")
                     }
                 } else {
+                    // A charger without matching food: a saved charger kept in the
+                    // results opens as a result; any other charger is just selected.
                     Annotation(charger.name, coordinate: charger.coordinate) {
-                        Button { select(charger) } label: {
+                        Button {
+                            if stop != nil { previewResult(charger) } else { select(charger) }
+                        } label: {
                             Image(systemName: isSaved(charger) ? "bookmark.circle.fill" : "bolt.circle.fill")
                                 .font(selectedCharger?.id == charger.id ? .largeTitle : .title)
                                 .symbolRenderingMode(.palette)
@@ -427,10 +417,9 @@ struct SearchView: View {
 
                     if isSearching { ProgressView(stopService.progress) }
                     if let message { Text(message).font(.subheadline).foregroundStyle(.secondary) }
-                    ForEach(Array(RouteStop.onePerRestaurant(currentStops).enumerated()), id: \.element.id) { index, stop in
+                    ForEach(RouteStop.onePerRestaurant(currentStops)) { stop in
                         RouteStopCard(
                             stop: stop,
-                            number: index + 1,
                             isSavedCharger: isSaved(stop.charger),
                             maximumWalkingMinutes: maximumWalkingMinutes,
                             onOpenFood: { food in openResult(stop.charger, food: food) },
@@ -940,17 +929,6 @@ struct SearchView: View {
 
     private func routeStop(for charger: ChargerResult) -> RouteStop? {
         currentStops.first { $0.id == charger.id }
-    }
-
-    /// Each result charger's number in the results list, starting at 1.
-    /// Chargers folded into a restaurant's result share its number.
-    private var resultNumbers: [UUID: Int] {
-        var numbers: [UUID: Int] = [:]
-        for (index, card) in RouteStop.onePerRestaurant(currentStops).enumerated() {
-            numbers[card.charger.id] = index + 1
-            for other in card.otherChargers { numbers[other.id] = index + 1 }
-        }
-        return numbers
     }
 
     /// Results from a route search, or from a nearby search.

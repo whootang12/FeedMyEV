@@ -1,28 +1,34 @@
 import MapKit
 import SwiftUI
 
-/// A result's number, shared by its card and its map pins. Color shows the
-/// match: yellow for saved food, orange for other food, purple for a saved
-/// charger without food, green otherwise. A seen result is drawn paler.
-struct ResultNumberBadge: View {
-    let number: Int
+/// How many matching places to eat are within a walk of a charger, shared
+/// by a result's card and its map pins. Color shows the best match: yellow
+/// for saved food, orange for other food. A seen result is drawn paler.
+struct RestaurantCountBadge: View {
+    let count: Int
     let color: Color
     var isSeen = false
     var size: CGFloat = 26
 
     var body: some View {
-        Text("\(number)")
+        Text(count > 99 ? "99+" : "\(count)")
             .font(.system(size: size * 0.5, weight: .bold).monospacedDigit())
             .minimumScaleFactor(0.6)
             .lineLimit(1)
             .foregroundStyle(textColor)
-            .frame(width: size, height: size)
+            .padding(.horizontal, count > 9 ? size * 0.22 : 0)
+            .frame(minWidth: size, minHeight: size, maxHeight: size)
             .background {
                 // Seen: the same color, paled, so it recedes without looking different in kind.
-                Circle().fill(.white)
-                Circle().fill(color.opacity(isSeen ? 0.4 : 1))
+                Capsule().fill(.white)
+                Capsule().fill(color.opacity(isSeen ? 0.4 : 1))
             }
-            .overlay(Circle().strokeBorder(.black.opacity(isSeen ? 0.3 : 0.7), lineWidth: 1.5))
+            .overlay(Capsule().strokeBorder(.black.opacity(isSeen ? 0.3 : 0.7), lineWidth: 1.5))
+    }
+
+    /// Spoken after a restaurant's name, such as “4 places to eat within a walk”.
+    static func spokenCount(_ count: Int) -> String {
+        "\(count) \(count == 1 ? "place" : "places") to eat within a walk"
     }
 
     /// Yellow and pale fills need dark text to stay readable.
@@ -45,7 +51,6 @@ struct ResultNumberBadge: View {
 /// charger opens the charger with its food.
 struct RouteStopCard: View {
     let stop: RouteStop
-    var number: Int?
     let isSavedCharger: Bool
     let maximumWalkingMinutes: Int
     let onOpenFood: (StopFood) -> Void
@@ -54,12 +59,13 @@ struct RouteStopCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                if let number {
-                    ResultNumberBadge(
-                        number: number,
-                        color: ResultNumberBadge.color(for: stop, isSavedCharger: isSavedCharger),
+                if !stop.food.isEmpty {
+                    RestaurantCountBadge(
+                        count: stop.food.count,
+                        color: RestaurantCountBadge.color(for: stop, isSavedCharger: isSavedCharger),
                         size: 24
                     )
+                    .accessibilityLabel(RestaurantCountBadge.spokenCount(stop.food.count))
                 }
                 ViewThatFits {
                     HStack(spacing: 8) { metrics }
