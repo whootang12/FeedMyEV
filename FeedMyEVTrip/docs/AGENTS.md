@@ -32,6 +32,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-08: Planned: result map pins will show each charger's number of matching restaurants within a walk instead of the result's list number (plan in the roadmap under Restaurant-count map pins). Once built, this replaces the 2026-12-06 numbered-pin entry.
+
 - 2026-12-07: Include build-specific TestFlight release notes (What to Test) every time a build is requested. Update `docs/TestFlight/WhatToTest.en-US.txt` before committing; the root TestFlight link makes it available to Xcode Cloud.
 
 - 2026-12-07: Also classify chargers as dealerships when their catalog/saved name contains a car manufacturer name (including aliases such as Chevy). Tesla and Rivian names alone are exempt because they operate standalone chargers; explicit dealership tags still apply.
