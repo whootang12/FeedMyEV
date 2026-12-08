@@ -11,19 +11,19 @@ struct RestaurantCountBadge: View {
     var size: CGFloat = 26
 
     var body: some View {
-        Text(count > 99 ? "99+" : "\(count)")
+        // More than 9 reads 9+ so every badge stays a circle.
+        Text(count > 9 ? "9+" : "\(count)")
             .font(.system(size: size * 0.5, weight: .bold).monospacedDigit())
             .minimumScaleFactor(0.6)
             .lineLimit(1)
             .foregroundStyle(textColor)
-            .padding(.horizontal, count > 9 ? size * 0.22 : 0)
-            .frame(minWidth: size, minHeight: size, maxHeight: size)
+            .frame(width: size, height: size)
             .background {
                 // Seen: the same color, paled, so it recedes without looking different in kind.
-                Capsule().fill(.white)
-                Capsule().fill(color.opacity(isSeen ? 0.4 : 1))
+                Circle().fill(.white)
+                Circle().fill(color.opacity(isSeen ? 0.4 : 1))
             }
-            .overlay(Capsule().strokeBorder(.black.opacity(isSeen ? 0.3 : 0.7), lineWidth: 1.5))
+            .overlay(Circle().strokeBorder(.black.opacity(isSeen ? 0.3 : 0.7), lineWidth: 1.5))
     }
 
     /// Spoken after a restaurant's name, such as “4 places to eat within a walk”.

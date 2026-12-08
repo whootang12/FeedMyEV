@@ -95,7 +95,7 @@ Tapping a result's charger row or its map pin zooms the map to that charger and 
 
 ### R21. Restaurant-count pins
 
-Each result charger's map pin shows how many matching places to eat are within the walking limit of that charger: the same places, and the same total, as its carousel. Chargers folded into one result each show their own count. Color shows the best match (yellow for saved food, orange for other food), an opened pin turns paler until the next search, and the selected pin is larger. A result without matching food, such as a saved charger kept on a route, shows the bookmark charger pin instead of 0. Counts above 99 read 99+, and two-digit counts widen the circle into a capsule. Each result card shows its lead charger's count badge. VoiceOver reads the restaurant, the count, and the charger, such as “Taco Spot, 4 places to eat within a walk, near Electrify America, viewed”.
+Each result charger's map pin shows how many matching places to eat are within the walking limit of that charger: the same places, and the same total, as its carousel. Chargers folded into one result each show their own count. Color shows the best match (yellow for saved food, orange for other food), an opened pin turns paler until the next search, and the selected pin is larger. A result without matching food, such as a saved charger kept on a route, shows the bookmark charger pin instead of 0. Counts above 9 read 9+, so every pin stays a circle; the carousel and VoiceOver give the exact number. Each result card shows its lead charger's count badge. VoiceOver reads the restaurant, the count, and the charger, such as “Taco Spot, 4 places to eat within a walk, near Electrify America, viewed”.
 
 ## Test cases
 
@@ -134,6 +134,6 @@ Each result charger's map pin shows how many matching places to eat are within t
 | TC31 | R21 | UI | Two chargers with 3 and 5 places share a lead restaurant | The map is shown | Their pins read 3 and 5, and the list shows one result |
 | TC32 | R21 | UI | A chain is at a charger with 4 places | The chain is hidden from a restaurant's details | That pin reads 3 |
 | TC33 | R21 | UI | A saved charger is kept in route results without food | Its pin is tapped | It shows the bookmark pin, not 0, and opens the result |
-| TC34 | R21 | Unit | A charger has 120 matching places | Its badge is drawn | It reads 99+ |
+| TC34 | R21 | Unit | A charger has 12 matching places | Its badge is drawn | It reads 9+ in a circle, and VoiceOver says 12 places |
 
 TC15–TC23 describe the current drawer. Do not add any of these cases as passing tests until the corresponding behavior exists and a unit-test target is in place.

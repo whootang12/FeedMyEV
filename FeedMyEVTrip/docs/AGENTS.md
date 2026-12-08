@@ -32,7 +32,7 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
-- 2026-12-08: Result map pins show each charger's number of matching restaurants within a walk instead of the result's list number, and result cards show the same count badge. This replaces the 2026-12-06 numbered-pin entry.
+- 2026-12-08: Result map pins show each charger's number of matching restaurants within a walk instead of the result's list number, and result cards show the same count badge. Counts above 9 show 9+ so badges stay circles. This replaces the 2026-12-06 numbered-pin entry.
 
 - 2026-12-07: Include build-specific TestFlight release notes (What to Test) every time a build is requested. Update `docs/TestFlight/WhatToTest.en-US.txt` before committing; the root TestFlight link makes it available to Xcode Cloud.
 
