@@ -56,7 +56,7 @@ Charger details also offer network actions for Tesla, ChargePoint, Electrify Ame
 | Apple Maps charger listings | Opening charger details looks for a confident Apple EV-charger match. Matched chargers use Apple’s name for the session and open its actual place card; unmatched chargers offer a Maps search. Availability is viewed in Apple Maps where provided. |
 | Saved chargers | List and map with notes. Considered when they fit the trip or area and charger preferences. |
 | Restaurant details | Address, phone, website, walking directions in Apple Maps, Google Maps and Yelp links. Save or hide the chain. |
-| Destination search | Suggestions as you type a destination. |
+| Destination search | Suggestions as you type a destination, with matching contacts that have an address listed first. Before typing, Recents lists destinations you chose before, newest first, and an Upcoming section lists calendar events in the next two weeks more than about 100 miles away, when there are any. |
 
 ## Food types
 

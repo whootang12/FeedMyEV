@@ -2,14 +2,36 @@ import Combine
 import MapKit
 
 struct LocationSearchSuggestion: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case place
+        case contact
+        case event
+        case recent
+
+        var systemImage: String {
+            switch self {
+            case .recent: "clock.arrow.circlepath"
+            case .place: "mappin.and.ellipse"
+            case .contact: "person.crop.circle.fill"
+            case .event: "calendar"
+            }
+        }
+    }
+
     let title: String
     let subtitle: String
+    var kind = Kind.place
+    /// Text to look up when it differs from the shown title, such as a
+    /// contact's address rather than their name.
+    var searchQuery: String? = nil
     /// The MapKit completion this suggestion came from. Resolving it directly
     /// returns the place the person chose instead of re-searching the text.
     var completion: MKLocalSearchCompletion? = nil
+    /// A place already found for this suggestion, used without another lookup.
+    var mapItem: MKMapItem? = nil
 
-    var id: String { "\(title)|\(subtitle)" }
-    var query: String { subtitle.isEmpty ? title : "\(title), \(subtitle)" }
+    var id: String { "\(kind)|\(title)|\(subtitle)" }
+    var query: String { searchQuery ?? (subtitle.isEmpty ? title : "\(title), \(subtitle)") }
 }
 
 @MainActor

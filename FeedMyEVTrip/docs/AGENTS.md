@@ -32,6 +32,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-09: Place search shows two rows of Recents. Typing a name lists matching contacts that have an address. An Upcoming section lists calendar events in the next two weeks more than about 100 miles away, with their address, and is hidden when there are none. Recents are real chosen destinations, newest first. Each event's far/near answer is remembered until the event changes or the person moves about 50 miles; the 100-mile line is rough.
+
 - 2026-12-08: Result map pins show each charger's number of matching restaurants within a walk instead of the result's list number, and result cards show the same count badge. Counts above 9 show 9+ so badges stay circles. This replaces the 2026-12-06 numbered-pin entry.
 
 - 2026-12-08: A pin with one place to eat shows 1 like any other pin. The restaurant count never affects result order; a sort control for the results list (recommended, closest, most restaurants) is a later roadmap item.

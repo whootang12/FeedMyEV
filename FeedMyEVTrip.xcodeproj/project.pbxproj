@@ -303,6 +303,8 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming trips in your calendar appear as destinations when you search.";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Contacts with addresses appear as destinations when you search.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location helps find EV chargers and nearby food around you.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -344,6 +346,8 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming trips in your calendar appear as destinations when you search.";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Contacts with addresses appear as destinations when you search.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location helps find EV chargers and nearby food around you.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;

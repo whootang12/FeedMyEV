@@ -19,6 +19,8 @@ struct SearchView: View {
     @StateObject private var searchService = MapSearchService()
     @StateObject private var stopService = RouteStopService()
     @StateObject private var locationCompleter = LocationSearchCompleter()
+    @StateObject private var personalPlaces = PersonalPlacesService()
+    @StateObject private var recentSearches = RecentSearches()
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes)
     private var maximumWalkingMinutes = FoodPreferenceKeys.defaultWalkingMinutes
     @AppStorage(HiddenChains.storageKey) private var hiddenChains = ""
@@ -301,6 +303,9 @@ struct SearchView: View {
                 PlaceSearchPanel(
                     query: $destination,
                     suggestions: locationCompleter.suggestions,
+                    contactSuggestions: personalPlaces.contactSuggestions(matching: destination),
+                    upcoming: personalPlaces.upcoming,
+                    recents: recentSearches.suggestions,
                     onCancel: cancelPlaceSearch,
                     onSelect: selectLocationSuggestion
                 )
@@ -471,6 +476,7 @@ struct SearchView: View {
         isPlaceSearchPresented = true
         panelSize = .expanded
         locationCompleter.clear()
+        personalPlaces.refresh(from: locationService.location, searchService: searchService)
     }
 
     private func cancelPlaceSearch() {
@@ -490,6 +496,7 @@ struct SearchView: View {
                     return
                 }
                 try Task.checkCancellation()
+                recentSearches.record(suggestion)
                 destination = suggestion.title
                 selectedDestinationSubtitle = suggestion.subtitle.isEmpty ? nil : suggestion.subtitle
                 selectedDestinationPlace = place
