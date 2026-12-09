@@ -23,6 +23,7 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 - Type-ahead suggestions for the route starting place
 - The restaurant catalog below
 - Uploads with an App Store Connect API key, so TestFlight builds don't depend on Xcode's sign-in
+- A sort control for the results list: recommended (today's order, by best food match), closest (distance or detour), most restaurants, and possibly others. Pins keep their counts whatever the sort.
 
 **Out of scope for now**
 
@@ -35,12 +36,7 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 
 ## Restaurant-count map pins (done)
 
-Implemented 2026-12-08: result pins show how many matching places to eat are within a walk of each charger instead of the result's list number, and result cards show the same count badge. Behavior and test cases are in [R21 of the search experience](requirements/search/search-experience.md). Readability of crowded capsule pins in dense areas still needs checking on a device.
-
-**Open questions**
-
-- [ ] Should a pin with only one place to eat look different, for example smaller, to push people toward spots with choice?
-- [ ] Should results be sorted by count anywhere, or should count stay display-only while the best match still drives order?
+Implemented 2026-12-08: result pins show how many matching places to eat are within a walk of each charger instead of the result's list number, and result cards show the same count badge. Behavior and test cases are in [R21 of the search experience](requirements/search/search-experience.md). Counts above 9 show 9+ so every pin stays a circle. A pin with one place to eat shows 1, styled like any other. The count is display-only and does not change result order; a person-chosen sort is listed under Later.
 
 ## Apple Maps charger listings (done)
 

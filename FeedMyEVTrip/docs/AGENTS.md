@@ -34,6 +34,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 - 2026-12-08: Result map pins show each charger's number of matching restaurants within a walk instead of the result's list number, and result cards show the same count badge. Counts above 9 show 9+ so badges stay circles. This replaces the 2026-12-06 numbered-pin entry.
 
+- 2026-12-08: A pin with one place to eat shows 1 like any other pin. The restaurant count never affects result order; a sort control for the results list (recommended, closest, most restaurants) is a later roadmap item.
+
 - 2026-12-07: Include build-specific TestFlight release notes (What to Test) every time a build is requested. Update `docs/TestFlight/WhatToTest.en-US.txt` before committing; the root TestFlight link makes it available to Xcode Cloud.
 
 - 2026-12-07: Also classify chargers as dealerships when their catalog/saved name contains a car manufacturer name (including aliases such as Chevy). Tesla and Rivian names alone are exempt because they operate standalone chargers; explicit dealership tags still apply.
