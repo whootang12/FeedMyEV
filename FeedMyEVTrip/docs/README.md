@@ -32,6 +32,13 @@ swiftc FeedMyEVTrip/Models/AFDCStation.swift FeedMyEVTrip/Models/ChargerConnecto
 /tmp/afdc-catalog-checks Tests/afdc-sample.json
 ```
 
+Network/access checks:
+
+```sh
+swiftc FeedMyEVTrip/Models/AFDCStation.swift FeedMyEVTrip/Models/ChargingNetwork.swift Tests/ChargingNetworkChecks.swift -o /tmp/charging-network-checks
+/tmp/charging-network-checks
+```
+
 ## Data
 
 Station data comes from the Alternative Fuels Data Center. AFDC supplies data as-is. Naming the source does not imply DOE or laboratory endorsement. Terms are on the [download page](https://afdc.energy.gov/data_download).

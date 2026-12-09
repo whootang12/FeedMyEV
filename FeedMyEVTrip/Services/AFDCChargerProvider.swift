@@ -54,6 +54,11 @@ final class AFDCChargerProvider: ObservableObject, ChargerProvider {
         }
     }
 
+    func station(id: Int?) -> AFDCStation? {
+        guard let id else { return nil }
+        return stations.first { $0.id == id }
+    }
+
     var isStale: Bool {
         guard let downloadedAt else { return true }
         return Date().timeIntervalSince(downloadedAt) >= lifetime

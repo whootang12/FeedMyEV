@@ -14,7 +14,6 @@
 		000000000000000000000011 /* Exceptions for "FeedMyEVTrip" folder in "FeedMyEVTrip" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				"docs/TestFlight/WhatToTest.en-US.txt",
 				docs/AGENTS.md,
 				docs/OVERVIEW.md,
 				docs/README.md,
@@ -41,9 +40,10 @@
 				"docs/requirements/search/search-experience.md",
 				"docs/requirements/search/type-ahead.md",
 				docs/ROADMAP.md,
-				"docs/screenshots/dealership-setting.png",
 				"docs/screenshots/apple-maps-chargers/01-results.png",
 				"docs/screenshots/apple-maps-chargers/02-charger-details.png",
+				"docs/screenshots/dealership-setting.png",
+				"docs/TestFlight/WhatToTest.en-US.txt",
 			);
 			target = 000000000000000100000000 /* FeedMyEVTrip */;
 		};

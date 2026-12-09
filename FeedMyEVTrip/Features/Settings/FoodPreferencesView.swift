@@ -10,6 +10,9 @@ struct FoodPreferencesView: View {
     @AppStorage(DealershipFilter.storageKey)
     private var excludesDealerships = DealershipFilter.defaultValue
 
+    @AppStorage(TeslaAccess.storageKey)
+    private var hidesTeslaOnly = TeslaAccess.defaultValue
+
     private let foodTypes = FoodTypeSettings()
 
     @AppStorage(ChargerConnector.ccs.storageKey)
@@ -45,6 +48,13 @@ struct FoodPreferencesView: View {
                     Text("Charger locations")
                 } footer: {
                     Text("Hide chargers tagged as dealerships or whose names include a car brand, except Tesla and Rivian. Name matching can also hide non-dealer locations. Applies to your next nearby or route search.")
+                }
+                Section {
+                    Toggle("Hide Tesla-only chargers", isOn: $hidesTeslaOnly)
+                } header: {
+                    Text("Vehicle access")
+                } footer: {
+                    Text("Hide sites explicitly listed as Tesla vehicles only. Sites with unknown access remain visible. NACS does not guarantee compatibility; check your vehicle in the network app. Applies to your next nearby or route search.")
                 }
                 Section {
                     Picker("Maximum walk", selection: $maximumWalkingMinutes) {

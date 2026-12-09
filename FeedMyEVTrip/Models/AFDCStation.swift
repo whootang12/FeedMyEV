@@ -17,6 +17,12 @@ struct AFDCStation: Codable, Identifiable {
     let evDcFastNum: Int?
     let evConnectorTypes: [String]?
     let evNetwork: String?
+    var accessDaysTime: String? = nil
+    var evNetworkIds: AFDCNetworkIDs? = nil
+
+    var teslaAccess: TeslaAccess {
+        TeslaAccess.classify(network: evNetwork, notes: accessDaysTime)
+    }
 
     var isEligible: Bool {
         guard let latitude, let longitude, latitude.isFinite, longitude.isFinite,
@@ -113,5 +119,63 @@ enum DealershipFilter {
     static func allows(_ facilityType: String?, stationName: String = "", defaults: UserDefaults = .standard) -> Bool {
         let excludes = defaults.object(forKey: storageKey) as? Bool ?? defaultValue
         return !excludes || !isDealership(facilityType: facilityType, stationName: stationName)
+    }
+}
+
+/// The live AFDC feed uses arrays for station IDs, although its documentation
+/// also describes a single string. Accept both without losing an entire catalog.
+struct AFDCNetworkIDs: Codable {
+    let station: [String]?
+    let posts: [String]?
+    let ports: [String]?
+
+    enum CodingKeys: String, CodingKey { case station, posts, ports }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func ids(_ key: CodingKeys) -> [String]? {
+            if let array = try? values.decode([String].self, forKey: key) { return array }
+            if let string = try? values.decode(String.self, forKey: key) { return [string] }
+            return nil
+        }
+        station = ids(.station)
+        posts = ids(.posts)
+        ports = ids(.ports)
+    }
+}
+
+enum TeslaAccess: String {
+    case teslaOnly, nacsPartner, allVehicles, unknown
+
+    static let storageKey = "charger.hideTeslaOnly"
+    static let defaultValue = true
+
+    static func classify(network: String?, notes: String?) -> Self {
+        guard network?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "tesla",
+              let notes else { return .unknown }
+        // Match complete AFDC sentences, never infer eligibility from a connector
+        // or a partial phrase such as "not open to Teslas only".
+        let statements = notes.lowercased().split(separator: ".")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let only = statements.contains("open to teslas only")
+        let partner = statements.contains("nacs partner enabled")
+        let all = statements.contains("open to all vehicles")
+        guard [only, partner, all].filter({ $0 }).count == 1 else { return .unknown }
+        if only { return .teslaOnly }
+        return partner ? .nacsPartner : .allVehicles
+    }
+
+    var label: String {
+        switch self {
+        case .teslaOnly: return "Tesla vehicles only"
+        case .nacsPartner: return "NACS partner access — check your vehicle in Tesla"
+        case .allVehicles: return "Open to other EVs — check connector compatibility"
+        case .unknown: return "Vehicle access unconfirmed — check with the network"
+        }
+    }
+
+    func allows(defaults: UserDefaults = .standard) -> Bool {
+        let hides = defaults.object(forKey: Self.storageKey) as? Bool ?? Self.defaultValue
+        return !hides || self != .teslaOnly
     }
 }
