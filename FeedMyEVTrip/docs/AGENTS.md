@@ -32,6 +32,10 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-08: Result map pins show each charger's number of matching restaurants within a walk instead of the result's list number, and result cards show the same count badge. Counts above 9 show 9+ so badges stay circles. This replaces the 2026-12-06 numbered-pin entry.
+
+- 2026-12-08: A pin with one place to eat shows 1 like any other pin. The restaurant count never affects result order; a sort control for the results list (recommended, closest, most restaurants) is a later roadmap item.
+
 - 2026-12-07: Include build-specific TestFlight release notes (What to Test) every time a build is requested. Update `docs/TestFlight/WhatToTest.en-US.txt` before committing; the root TestFlight link makes it available to Xcode Cloud.
 
 - 2026-12-07: Also classify chargers as dealerships when their catalog/saved name contains a car manufacturer name (including aliases such as Chevy). Tesla and Rivian names alone are exempt because they operate standalone chargers; explicit dealership tags still apply.
@@ -42,7 +46,7 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 - 2026-12-06: Exclude dealership chargers is a persistent setting, on by default, for nearby and route searches.
 
-- 2026-12-06: Tapping a result's charger row or numbered pin zooms straight to the charger and its food; no View details step in between (this replaces the 2026-10-03 View details flow for results).
+- 2026-12-06: Tapping a result's charger row or result pin zooms straight to the charger and its food; no View details step in between (this replaces the 2026-10-03 View details flow for results).
 
 - 2026-12-06: Driving detour is a setting (Preferences, search drawer, and stop window) with 3, 5, 10, and 15 minutes; the default is 5.
 
@@ -50,9 +54,9 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 - 2026-12-06: Restaurant details open as a sheet closed with a top-right X, not a Done button; showing them inside the drawer was tried and rejected. Closing returns to where they were opened: the results list for a result card, the charger and its restaurant card for a pin.
 
-- 2026-12-06: Tapping a restaurant on the map (a numbered result pin, or a food pin after View details) previews it in the drawer as the same card the results list uses, with the charger info, instead of opening the full details sheet. Tapping the card opens full details.
+- 2026-12-06: Tapping a restaurant on the map (a result pin, or a food pin after View details) previews it in the drawer as the same card the results list uses, with the charger info, instead of opening the full details sheet. Tapping the card opens full details.
 
-- 2026-12-06: Result cards and charger map pins are numbered in list order. A pin the person has opened turns a paler version of its color until the next search.
+- 2026-12-06: (Numbering replaced 2026-12-08 by restaurant counts.) Result cards and charger map pins are numbered in list order. A pin the person has opened turns a paler version of its color until the next search.
 
 - 2026-12-06: A restaurant never leads two results. Chargers that share a lead restaurant are folded into one result, which says how many more chargers are within a walk.
 

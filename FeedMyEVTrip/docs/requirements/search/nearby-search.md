@@ -34,7 +34,7 @@ Before food lookups, the search looks for saved restaurant locations in the regi
 
 ### R9. Results
 
-Results are ordered by their best food match (saved place, then saved chain, then other food), then by distance from the center of the region. Each result leads with its best restaurant, its match, and walking time, then distance, other food, and the charger. Map pins show the restaurant. Tapping a result opens that restaurant over the stop's details.
+Results are ordered by their best food match (saved place, then saved chain, then other food), then by distance from the center of the region. Each result leads with its best restaurant, its match, and walking time, then distance, other food, and the charger. Each map pin shows how many matching places to eat are within a walk of its charger. Tapping a result opens that restaurant over the stop's details.
 
 ### R6. Search this area
 

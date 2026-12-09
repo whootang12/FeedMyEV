@@ -91,7 +91,11 @@ The search field and the content under it are one drawer. Resizing or scrolling 
 
 ### R20. Charger food carousel
 
-Tapping a result's charger row or its numbered pin zooms the map to that charger and its places to eat, without a separate View details step, and the drawer shows the stop's arrival and detour (on a route), then its places to eat as the same swipeable cards the results list uses, then the charger's details: name, address, network and ports, View details, notes, Save, and Directions. The cards go best match first; the next card peeks in, and “2 of 5 places to eat” with dots shows the position. Each page shows the name, match and walk from the charger, and food types. Tapping a page opens that restaurant's details sheet; closing it returns to the charger with the same page showing. Tapping a food pin after View details moves the carousel to that restaurant. When the carousel is shown, the charger's details don't repeat the food list. Tapping a restaurant card in a result in the list opens that restaurant's details sheet directly, and closing it returns to the results list at the same scroll position, drawer height, and map region.
+Tapping a result's charger row or its map pin zooms the map to that charger and its places to eat, without a separate View details step, and the drawer shows the stop's arrival and detour (on a route), then its places to eat as the same swipeable cards the results list uses, then the charger's details: name, address, network and ports, View details, notes, Save, and Directions. The cards go best match first; the next card peeks in, and “2 of 5 places to eat” with dots shows the position. Each page shows the name, match and walk from the charger, and food types. Tapping a page opens that restaurant's details sheet; closing it returns to the charger with the same page showing. Tapping a food pin after View details moves the carousel to that restaurant. When the carousel is shown, the charger's details don't repeat the food list. Tapping a restaurant card in a result in the list opens that restaurant's details sheet directly, and closing it returns to the results list at the same scroll position, drawer height, and map region.
+
+### R21. Restaurant-count pins
+
+Each result charger's map pin shows how many matching places to eat are within the walking limit of that charger: the same places, and the same total, as its carousel. Chargers folded into one result each show their own count. Color shows the best match (yellow for saved food, orange for other food), an opened pin turns paler until the next search, and the selected pin is larger. A result without matching food, such as a saved charger kept on a route, shows the bookmark charger pin instead of 0. Counts above 9 read 9+, so every pin stays a circle; the carousel and VoiceOver give the exact number. Each result card shows its lead charger's count badge. VoiceOver reads the restaurant, the count, and the charger, such as “Taco Spot, 4 places to eat within a walk, near Electrify America, viewed”.
 
 ## Test cases
 
@@ -120,11 +124,16 @@ Tapping a result's charger row or its numbered pin zooms the map to that charger
 | TC23 | R17 | UI | Any search drawer is open | The drawer is shown | It does not show “Edit journey,” “Back to results,” or the old “Search nearby” form |
 | TC18 | R18 | Integration | A place was searched and directions were opened | X is tapped | The selected place is shown again and the search is not cleared |
 | TC19 | R19 | UI | The search field and the preferences under it are visible | The drawer is resized or its content is scrolled | The search field and the content move together |
-| TC24 | R20 | UI | Nearby results are shown | Result 2's pin is tapped | The drawer shows the carousel at result 2's best restaurant, with the charger's details right below it, and no sheet opens |
+| TC24 | R20 | UI | Nearby results are shown | The second result's pin is tapped | The drawer shows the carousel at the second result's best restaurant, with the charger's details right below it, and no sheet opens |
 | TC25 | R20 | UI | A charger with 3 places to eat is selected | The cards are swiped left twice | The position reads 2 of 3, then 3 of 3 |
 | TC26 | R20 | UI | The carousel shows 2 of 3 | The page is tapped, then the sheet's X is tapped | The details sheet opens with an X and no Done button, then the charger returns showing 2 of 3 |
 | TC27 | R20 | UI | The results list is shown | A result card is tapped, then the details sheet is closed with X or a swipe | The results list returns, not the charger's details |
 | TC28 | R20 | UI | A charger's View details is open | A food pin for its third restaurant is tapped | The carousel shows 3 of 3 |
 | TC29 | R20 | UI | Nearby results are shown | A result's charger row is tapped | The map zooms to the charger and its food pins, and the drawer has no View details button |
+| TC30 | R21 | UI | A result charger has 4 matching places to eat | The map is shown | Its pin reads 4, and its carousel reads 1 of 4 |
+| TC31 | R21 | UI | Two chargers with 3 and 5 places share a lead restaurant | The map is shown | Their pins read 3 and 5, and the list shows one result |
+| TC32 | R21 | UI | A chain is at a charger with 4 places | The chain is hidden from a restaurant's details | That pin reads 3 |
+| TC33 | R21 | UI | A saved charger is kept in route results without food | Its pin is tapped | It shows the bookmark pin, not 0, and opens the result |
+| TC34 | R21 | Unit | A charger has 12 matching places | Its badge is drawn | It reads 9+ in a circle, and VoiceOver says 12 places |
 
 TC15–TC23 describe the current drawer. Do not add any of these cases as passing tests until the corresponding behavior exists and a unit-test target is in place.

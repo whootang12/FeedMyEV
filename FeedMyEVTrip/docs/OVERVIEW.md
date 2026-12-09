@@ -45,7 +45,7 @@ Each result leads with its best restaurant and the walk to it, then arrival time
 
 | Area | What it does today |
 | --- | --- |
-| Food-first results | Route and nearby searches show only chargers with food you'd want, led by the restaurant. Results are numbered, and each charger's map pin shows its result's number; pins you've opened turn paler. |
+| Food-first results | Route and nearby searches show only chargers with food you'd want, led by the restaurant. Each charger's map pin shows how many places to eat you'd want are within a walk, and each result card shows the same count; pins you've opened turn paler. |
 | Food preferences | Walking limit of 5 (default), 10 or 15 minutes (straight-line estimate). Food types to include. Hidden chains. |
 | Driving detour | The most extra driving a route stop may add: 3, 5 (default), 10 or 15 minutes. In Preferences and the search drawer. |
 | Saved restaurants | Save a whole chain or one location, with a note per location. Saved ones rank first and are never filtered out. |
