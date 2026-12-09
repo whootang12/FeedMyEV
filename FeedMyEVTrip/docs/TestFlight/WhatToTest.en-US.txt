@@ -1,3 +1,7 @@
+Restaurant-count pins
+- Result map pins now show how many matching places to eat are within a walk of each charger, instead of the result's list number. Result cards show the same count badge.
+- Counts above 9 read 9+. A result without matching food, such as a saved charger kept on a route, shows the bookmark pin instead of 0. The count does not change result order.
+
 Charging network links and Tesla access
 - Hide Tesla-only chargers is on by default in Preferences. It hides sites explicitly listed as Tesla-only; unknown access remains visible. NACS does not guarantee vehicle compatibility.
 - Charger and saved-charger details add actions for Tesla, ChargePoint, Electrify America, EVgo, Rivian, FLO and SWTCH, with charger name/address copying.
@@ -5,7 +9,8 @@ Charging network links and Tesla access
 - Refreshed the bundled AFDC catalog with access notes and network IDs.
 
 Please test
+- Compare each pin's number with its restaurant carousel ("1 of 4"). Chargers folded into one result should each show their own count. Hide a chain from a restaurant's details and confirm the count drops.
 - Repeat nearby and route searches with Hide Tesla-only chargers on and off; confirm known Tesla-only sites disappear and return, while NACS partner sites remain.
 - Test network actions with and without Tesla, ChargePoint and SWTCH installed. Confirm the correct app or website opens.
 - Check Rivian, FLO, Electrify America and EVgo website actions, copying the charger address, and the existing Apple Maps action.
-- Check saved-charger details and unknown-access labels. Report broken handoffs or incorrect access notes. Installed-app and physical-device behavior has not yet been verified.
+- Check saved-charger details and unknown-access labels. Report broken handoffs, wrong counts or incorrect access notes. Installed-app and physical-device behavior has not yet been verified.
