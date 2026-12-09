@@ -39,6 +39,8 @@ Both follow the same steps:
 5. Route search only: check real driving time and detour for the 10 best food stops.
 6. Rank results: saved places, then saved chains, then other food. Ties go to the smaller detour, or the stop nearer the center of a nearby search.
 
+On a route, every other charger in the stop window stays on the map in gray: ones not checked yet, ones without food you'd want, and ones outside the window or detour limit. **Check more chargers** looks up food at the next unchecked spots and checks driving time for what it finds. Opening a gray charger checks it on the spot and makes it a result if it fits. The stop window, food preferences, and charging preferences can be changed from the results and the same drive searched again without re-entering it.
+
 Each result leads with its best restaurant and the walk to it, then arrival time or distance, detour, other food there, and the charger.
 
 Charger details also offer network actions for Tesla, ChargePoint, Electrify America, EVgo, Rivian, FLO, and SWTCH. Tesla, ChargePoint, and SWTCH attempt an app handoff with a website fallback; the other four currently open their websites. A copy action transfers the charger name and address. Access notes are shown, and unknown access is never presented as confirmed compatibility. **Preferences → Vehicle access** controls hiding known Tesla-only sites on the next search.

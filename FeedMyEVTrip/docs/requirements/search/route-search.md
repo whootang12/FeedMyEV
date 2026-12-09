@@ -2,7 +2,7 @@
 
 Status: Implemented
 
-Code: `FeedMyEVTrip/Services/RouteStopService.swift`, `FeedMyEVTrip/Features/Search/FindMyStopView.swift`
+Code: `FeedMyEVTrip/Services/RouteStopService.swift`, `FeedMyEVTrip/Features/Search/FindMyStopView.swift`, `FeedMyEVTrip/Features/Search/StopWindowEditor.swift`, `FeedMyEVTrip/Features/Search/SearchView.swift`
 
 **Along a route** finds public DC-fast chargers in a stop window, checks driving time, and orders the stops that stay within the detour limit.
 
@@ -40,6 +40,20 @@ Detour minutes are the driving time from the origin to the charger plus the char
 
 Accepted stops are ordered by increasing detour. A partial failure of some driving requests adds a notice that results may be incomplete. A throttled driving request fails the search. When more than 12 unsaved candidates exist, the notice says only 12 plus saved stops were checked.
 
+### R8a. Unchecked chargers stay available
+
+A route result keeps every charger in the stop window that isn't a result, with why: food not checked, driving time not checked, no matching food, outside the window, or over the detour limit. The notice gives these counts instead of a count of unchecked spots.
+
+All of them are shown on the map in gray. One with matching food shows its restaurant count; one without shows a charger symbol, or a question mark when it hasn't been checked. Chargers that were checked and turned down are paler.
+
+While any charger hasn't been checked, the results list offers **Check more chargers** with how many remain. It runs the same food check (at most 16 Apple Maps lookups) on the unchecked chargers, then driving checks for the 10 best new food stops, and adds those that fit. It is the prominent action when there are no results.
+
+Opening a gray charger zooms to it and shows its food, looking it up if needed. If its food or driving time hadn't been checked, it is checked then; a charger with food that fits the window and detour becomes a result. Otherwise the drawer says why it isn't one, such as the detour it would add.
+
+### R8b. Change the window or preferences from results
+
+The results' Target Stop Window card edits the stop window and driving detour in place and offers **Search this drive again**. The results' restaurant and charging tabs offer the same button below their preferences. It reuses the route already found and applies the stop window, detour, walking limit, food preferences, and charger preferences as they are now, then shows the results tab. With no results, the card opens expanded and the message points to these actions instead of only suggesting changes.
+
 ### R9. Map display
 
 The route shows a start marker, a destination marker, and a highlighted segment for the requested window. The highlighted segment is an approximation. Acceptance uses the calculated driving estimates.
@@ -67,6 +81,13 @@ The route shows a start marker, a destination marker, and a highlighted segment 
 | TC17 | R9 | Integration | A route search succeeds | The map is shown | Start, destination, and the window highlight are visible, and listed stops match the calculated window |
 | TC18 | R7 | Unit | No detour is stored | The setting is read | It is 5 minutes |
 | TC19 | R7 | Unit | The stored detour is 30 | The app launches | It is 15 |
+| TC20 | R8a | Integration | 55 spots in the window, 16 looked up, none with food | Route search finishes | No results; every charger is a gray pin; Check more chargers shows the unchecked count and the window card is expanded |
+| TC21 | R8a | Integration | Results with unchecked chargers | Check more chargers is tapped | Up to 16 more spots are looked up, fitting food stops are added, and the unchecked count drops |
+| TC22 | R8a | Integration | An unchecked gray charger with food that fits | It is opened | Its food is shown, its driving time is checked, and its pin becomes a restaurant-count pin |
+| TC23 | R8a | Integration | A gray charger with food that adds 12 minutes when the limit is 5 | It is opened | The drawer says it adds about 12 minutes, over the 5-minute limit, and it stays gray |
+| TC24 | R8b | Integration | Route results | The window is widened and Search this drive again is tapped | The route isn't recalculated and results use the new window |
+| TC25 | R8b | Integration | Route results | Fast food is turned on in the restaurant tab and Search this drive again is tapped there | The results tab opens, the route isn't recalculated, and fast food can appear in results |
+| TC26 | R8b | Integration | Route results | CHAdeMO-only is set in the charging tab and the drive is searched again | Only chargers with CHAdeMO appear, as results or gray pins |
 
 ## Later unit-test notes
 
