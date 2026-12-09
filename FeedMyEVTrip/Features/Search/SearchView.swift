@@ -97,6 +97,8 @@ struct SearchView: View {
     @State private var isCheckingMoreChargers = false
     /// The route charger whose driving time is being checked.
     @State private var checkingChargerID: UUID?
+    /// The selected charger whose food lookup failed.
+    @State private var foodLookupFailedID: UUID?
     @AppStorage(RouteWindowSettings.unitKey) private var windowUnit = RouteWindowSettings.defaultUnit
     @AppStorage(RouteWindowSettings.lowerKey) private var windowLower = RouteWindowSettings.defaultLower
     @AppStorage(RouteWindowSettings.upperKey) private var windowUpper = RouteWindowSettings.defaultUpper
@@ -855,7 +857,11 @@ struct SearchView: View {
         if checkingChargerID == other.id { return "Checking driving time…" }
         switch other.status {
         case .foodNotChecked:
-            return isLoadingFood && selectedCharger?.id == other.id ? "Checking food…" : "Not checked yet"
+            if selectedCharger?.id == other.id {
+                if isLoadingFood { return "Checking food…" }
+                if foodLookupFailedID == other.id { return "Couldn’t check food here. Apple Maps may be busy; open it again in a moment." }
+            }
+            return "Not checked yet"
         case .drivingNotChecked:
             return "\(RestaurantCountBadge.spokenCount(other.food.count)); driving time not checked yet"
         case .noFood:
@@ -1068,6 +1074,7 @@ struct SearchView: View {
         nearbyFood = []
         isLoadingFood = true
         isShowingStopArea = false
+        foodLookupFailedID = nil
 
         areaSearchTask?.cancel()
         isSearching = false
@@ -1108,6 +1115,7 @@ struct SearchView: View {
             } catch {
                 guard selectedCharger?.id == selectedID else { return }
                 nearbyFood = []
+                foodLookupFailedID = selectedID
                 message = searchMessage(for: error)
             }
 

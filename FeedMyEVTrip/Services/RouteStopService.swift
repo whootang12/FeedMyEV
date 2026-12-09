@@ -617,7 +617,7 @@ final class RouteStopService: ObservableObject {
         updated.stops = RouteStop.ranked(results.stops + checked.stops)
         updated.otherChargers = candidates.map(\.routeCharger)
         if check.incomplete || checked.failures > 0,
-           !updated.notes.contains(where: { $0.hasPrefix("Some checks didn’t finish") }) {
+           !updated.notes.contains(where: { $0.hasPrefix("Some") && $0.contains("didn’t finish") }) {
             updated.notes.insert("Some checks didn’t finish; try again to check the rest.", at: 0)
         }
         return updated
