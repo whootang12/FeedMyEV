@@ -12,7 +12,10 @@ struct ChargerMapsLink: View {
             Text("See charger details and availability where provided.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            ChargerNetworkLink(charger: charger)
+                .padding(.top, 8)
         }
+        .buttonStyle(.borderless)
         .task(id: charger.afdcStationID.map(String.init) ?? "\(charger.coordinate.latitude),\(charger.coordinate.longitude)") {
             await ChargerMapsResolver.shared.resolve(charger)
         }

@@ -1,6 +1,6 @@
 # Overview
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 Feed My EV Trip finds places you'd want to eat that have a fast charger within walking distance — not chargers that happen to have food. It is a personal road-trip app, tested through TestFlight.
 
@@ -32,7 +32,7 @@ There are two ways to search:
 
 Both follow the same steps:
 
-1. Find DC-fast chargers in the area that have one of your connectors, excluding AFDC-tagged dealerships and stations with manufacturer names by default (except Tesla and Rivian names alone).
+1. Find DC-fast chargers in the area that have one of your connectors, hiding explicitly Tesla-only sites by default and excluding AFDC-tagged dealerships and stations with manufacturer names by default (except Tesla and Rivian names alone).
 2. Look for your saved restaurant locations and saved chains nearby.
 3. Check food within your walking limit of each charging spot, leaving out food types you turned off and chains you hid. Up to 16 spots are looked up in Apple Maps per search, to stay inside its limits. Spots looked up in the last day don't count, and spots the app remembers as having no food within the walk are skipped.
 4. Drop chargers with no food you'd want. Saved chargers stay, marked as having no matching food.
@@ -40,6 +40,8 @@ Both follow the same steps:
 6. Rank results: saved places, then saved chains, then other food. Ties go to the smaller detour, or the stop nearer the center of a nearby search.
 
 Each result leads with its best restaurant and the walk to it, then arrival time or distance, detour, other food there, and the charger.
+
+Charger details also offer network actions for Tesla, ChargePoint, Electrify America, EVgo, Rivian, FLO, and SWTCH. Tesla, ChargePoint, and SWTCH attempt an app handoff with a website fallback; the other four currently open their websites. A copy action transfers the charger name and address. Access notes are shown, and unknown access is never presented as confirmed compatibility. **Preferences → Vehicle access** controls hiding known Tesla-only sites on the next search.
 
 ## Core features
 

@@ -38,6 +38,14 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 
 Implemented 2026-12-08: result pins show how many matching places to eat are within a walk of each charger instead of the result's list number, and result cards show the same count badge. Behavior and test cases are in [R21 of the search experience](requirements/search/search-experience.md). Counts above 9 show 9+ so every pin stays a circle. A pin with one place to eat shows 1, styled like any other. The count is display-only and does not change result order; a person-chosen sort is listed under Later.
 
+## Charging-network links and Tesla access
+
+Implemented 2026-12-08: **Hide Tesla-only chargers** defaults on for nearby and route searches. Explicit AFDC access sentences distinguish Tesla-only, NACS partner, and all-vehicle sites; unknown or contradictory notes remain unconfirmed and visible. The refreshed starter catalog includes access notes and network IDs. Saved-charger details use catalog metadata by AFDC ID.
+
+Charger details retain Apple Maps and add network actions for Tesla, ChargePoint, Electrify America, EVgo, Rivian, FLO, and SWTCH, plus copying the charger name/address. Tesla tries its app scheme; ChargePoint and SWTCH try registered universal links, with website fallback. Rivian, FLO, Electrify America, and EVgo currently offer explicitly labeled website actions. No station-specific app route is promised.
+
+Remaining: verify installed-app handoffs and missing-app fallbacks on iPhone; establish supported app routes for the four website-only networks and station-specific routes where available. Link registration is evidence of association, not proof of the destination screen. Details and test cases are in [station catalog](requirements/chargers/station-catalog.md).
+
 ## Apple Maps charger listings (done)
 
 Implemented 2026-12-07: search and saved-charger details resolve an Apple EV-charger listing on demand, use its name when confidently matched, and link to its place card. Unmatched or ambiguous chargers offer a Maps search. Place IDs persist; Apple names stay in memory for up to one day. The user-verified Red E listing in Sharon is associated with AFDC station 422960. Simulator capture verified the live Sharon Place ID lookup and the charger-details action. Device validation of automatic discovery, offline fallback and the Maps availability display remains to be done.
