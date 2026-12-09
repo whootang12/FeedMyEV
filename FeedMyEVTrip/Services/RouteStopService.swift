@@ -199,29 +199,120 @@ struct FoodTaste {
     }
 }
 
-struct RouteStopResults {
-    let route: MKRoute
-    let stopSegment: MKPolyline
-    let windowDescription: String
-    let stops: [RouteStop]
+/// What a route search needs to keep going after its first results, or to
+/// search the same drive again with a different window.
+struct RouteSearchContext {
+    let origin: MKMapItem
+    let destination: MKMapItem
     let destinationName: String
-    let startCoordinate: CLLocationCoordinate2D
-    let destinationCoordinate: CLLocationCoordinate2D
-    let notice: String?
+    let route: MKRoute
+    let window: StopWindow
+    let maximumDetour: Double
+    let taste: FoodTaste
+
+    /// The same drive with a different window, detour, or food taste.
+    func with(window: StopWindow, maximumDetour: Double, taste: FoodTaste) -> RouteSearchContext {
+        RouteSearchContext(origin: origin, destination: destination, destinationName: destinationName,
+                           route: route, window: window, maximumDetour: maximumDetour, taste: taste)
+    }
+}
+
+/// A charger in the stop window that isn't a result yet, and why.
+struct RouteCharger: Identifiable {
+    enum Status {
+        /// Food near it hasn't been looked up.
+        case foodNotChecked
+        /// It has food, but its driving time hasn't been checked.
+        case drivingNotChecked
+        /// Nothing the person would want is within a walk.
+        case noFood
+        /// Driving there arrives before or after the stop window.
+        case outsideWindow(arrivalMinutes: Double, arrivalMiles: Double)
+        /// It fits the window, but adds more driving than the detour limit.
+        case overDetour(detourMinutes: Double)
+    }
+
+    var id: UUID { charger.id }
+    let charger: ChargerResult
+    /// Distance from the route.
+    let offset: CLLocationDistance
+    var status: Status
+    var food: [StopFood] = []
+    /// Liked restaurants found before the food lookup.
+    var anchorFood: [MKMapItem] = []
+
+    var needsCheck: Bool {
+        switch status {
+        case .foodNotChecked, .drivingNotChecked: true
+        default: false
+        }
+    }
+}
+
+struct RouteStopResults {
+    let context: RouteSearchContext
+    let stopSegment: MKPolyline
+    var stops: [RouteStop]
+    /// Every other charger in the stop window, so all of them can be shown
+    /// and the unchecked ones checked later.
+    var otherChargers: [RouteCharger]
+    /// Notes that don't change as more chargers are checked.
+    var notes: [String]
+
+    var route: MKRoute { context.route }
+    var destinationName: String { context.destinationName }
+    var startCoordinate: CLLocationCoordinate2D { context.origin.location.coordinate }
+    var destinationCoordinate: CLLocationCoordinate2D { context.destination.location.coordinate }
+
+    var windowDescription: String {
+        let window = context.window
+        let range = window.unit == .minutes
+            ? "\(Int(window.lower))–\(Int(window.upper)) minutes"
+            : "\(Int(window.lower))–\(Int(window.upper)) miles"
+        return "\(range) ahead · Max detour \(Int(context.maximumDetour)) min"
+    }
+
+    /// Chargers still to check: food not looked up, or driving not checked.
+    var uncheckedCount: Int { otherChargers.filter(\.needsCheck).count }
+
+    var notice: String {
+        let walkMinutes = Int((context.taste.maximumWalkingMeters / FoodPreferenceKeys.walkingMetersPerMinute).rounded())
+        var parts = ["Driving estimates can change. Detours exclude charging and meal time."]
+        let unchecked = uncheckedCount
+        if unchecked > 0 {
+            parts.append("\(unchecked) \(unchecked == 1 ? "charger" : "chargers") in this window \(unchecked == 1 ? "hasn’t" : "haven’t") been checked yet; they’re gray on the map.")
+        }
+        let noFood = otherChargers.filter { if case .noFood = $0.status { true } else { false } }.count
+        if noFood > 0 {
+            parts.append("\(noFood) \(noFood == 1 ? "charger has" : "chargers have") no matching food within a \(walkMinutes)-minute walk.")
+        }
+        let outside = otherChargers.filter {
+            switch $0.status {
+            case .outsideWindow, .overDetour: true
+            default: false
+            }
+        }.count
+        if outside > 0 {
+            parts.append("\(outside) \(outside == 1 ? "charger is" : "chargers are") outside the stop window or detour limit.")
+        }
+        return (parts + notes).joined(separator: " ")
+    }
 
     /// The same results with only the food that passes `keep`. A stop left
     /// with no food is dropped unless `keepsStop` says otherwise.
     func keepingFood(where keep: (StopFood) -> Bool, keepsStop: (RouteStop) -> Bool) -> RouteStopResults {
-        RouteStopResults(
-            route: route,
-            stopSegment: stopSegment,
-            windowDescription: windowDescription,
-            stops: stops.map { $0.keepingFood(where: keep) }.filter { !$0.food.isEmpty || keepsStop($0) },
-            destinationName: destinationName,
-            startCoordinate: startCoordinate,
-            destinationCoordinate: destinationCoordinate,
-            notice: notice
-        )
+        var copy = self
+        let kept = stops.map { $0.keepingFood(where: keep) }
+        copy.stops = kept.filter { !$0.food.isEmpty || keepsStop($0) }
+        // A stop left without food stays on the map as a charger without food.
+        let dropped = kept.filter { $0.food.isEmpty && !keepsStop($0) }
+            .map { RouteCharger(charger: $0.charger, offset: 0, status: .noFood) }
+        copy.otherChargers = otherChargers.map { other in
+            var other = other
+            other.food = other.food.filter(keep)
+            return other
+        } + dropped
+        return copy
     }
 }
 
@@ -334,6 +425,45 @@ final class RouteStopService: ObservableObject {
         var anchorFood: [MKMapItem] = []
         var food: [StopFood] = []
         var foodChecked = false
+        /// Why a driving check turned it down.
+        var drive: RouteCharger.Status?
+
+        init(charger: ChargerResult, offset: CLLocationDistance, isSaved: Bool = false) {
+            self.charger = charger
+            self.offset = offset
+            self.isSaved = isSaved
+        }
+
+        init(_ other: RouteCharger) {
+            charger = other.charger
+            offset = other.offset
+            anchorFood = other.anchorFood
+            food = other.food
+            switch other.status {
+            case .foodNotChecked:
+                foodChecked = false
+            case .drivingNotChecked, .noFood:
+                foodChecked = true
+            case .outsideWindow, .overDetour:
+                foodChecked = true
+                drive = other.status
+            }
+        }
+
+        /// How it stands for a route that didn't make it a result.
+        var routeCharger: RouteCharger {
+            let status: RouteCharger.Status
+            if let drive {
+                status = drive
+            } else if !food.isEmpty {
+                status = .drivingNotChecked
+            } else if foodChecked {
+                status = .noFood
+            } else {
+                status = .foodNotChecked
+            }
+            return RouteCharger(charger: charger, offset: offset, status: status, food: food, anchorFood: anchorFood)
+        }
     }
 
     private struct FoodCheck {
@@ -347,9 +477,6 @@ final class RouteStopService: ObservableObject {
     func find(originQuery: String, location: CLLocation?, destinationQuery: String,
               destinationPlace: SearchPlace? = nil, window: StopWindow, maximumDetour: Double,
               savedChargers: [ChargerResult], taste: FoodTaste) async throws -> RouteStopResults {
-        progress = "Loading charger catalog…"
-        let catalog = try await AFDCChargerProvider.shared.loadChargers()
-        try Task.checkCancellation()
         progress = "Finding your route…"
         let origin: MKMapItem
         if originQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -371,6 +498,27 @@ final class RouteStopService: ObservableObject {
             throw RouteFailure.message("Couldn’t find your destination.")
         }
         let route = try await drivingRoute(from: origin, to: destination.mapItem)
+        let context = RouteSearchContext(
+            origin: origin,
+            destination: destination.mapItem,
+            destinationName: destination.mapItem.name ?? destinationQuery,
+            route: route,
+            window: window,
+            maximumDetour: maximumDetour,
+            taste: taste
+        )
+        return try await search(context, savedChargers: savedChargers)
+    }
+
+    /// Searches a drive whose route is already known, such as the same drive
+    /// again with a different stop window.
+    func search(_ context: RouteSearchContext, savedChargers: [ChargerResult]) async throws -> RouteStopResults {
+        progress = "Loading charger catalog…"
+        let catalog = try await AFDCChargerProvider.shared.loadChargers()
+        try Task.checkCancellation()
+        let route = context.route
+        let window = context.window
+        let taste = context.taste
         let geometry = RouteGeometry(polyline: route.polyline)
         let total = window.unit == .minutes ? route.expectedTravelTime / 60 : route.distance / 1609.344
         guard total > window.lower, geometry.length > 0 else {
@@ -382,7 +530,7 @@ final class RouteStopService: ObservableObject {
         let start = geometry.length * lowerFraction
         let end = geometry.length * upperFraction
         let walk = taste.maximumWalkingMeters
-        var notices = ["Driving estimates can change. Detours exclude charging and meal time."]
+        var notes: [String] = []
 
         // 1. Chargers in the stop window. The edge is one walk wider than the
         // corridor, so a charger beside a liked restaurant at the edge counts.
@@ -416,7 +564,7 @@ final class RouteStopService: ObservableObject {
         }
         let chains = Array(taste.savedChainNames.prefix(chainSearchLimit))
         if taste.savedChainNames.count > chains.count {
-            notices.append("Searched along the route for \(chains.count) of your \(taste.savedChainNames.count) saved chains.")
+            notes.append("Searched along the route for \(chains.count) of your \(taste.savedChainNames.count) saved chains.")
         }
         var foodIncomplete = try await searchChains(
             chains,
@@ -433,58 +581,146 @@ final class RouteStopService: ObservableObject {
         // 3. Food near the chargers.
         let check = try await checkFood(for: &candidates, taste: taste)
         foodIncomplete = foodIncomplete || check.incomplete
-        if check.totalSpots > check.checkedSpots {
-            notices.append("Food was checked near the \(check.checkedSpots) charging spots closest to your route; \(check.totalSpots - check.checkedSpots) more weren’t checked.")
-        }
-        let withoutFood = candidates.filter { $0.foodChecked && $0.food.isEmpty }.count
-        if withoutFood > 0 {
-            notices.append(withoutFoodNotice(count: withoutFood, walk: walk))
-        }
 
         // 4. Driving checks for the best food stops and every saved charger.
-        let foodStops = candidates.filter { !$0.food.isEmpty }.sorted { lhs, rhs in
-            let lhsBest = lhs.food[0].match, rhsBest = rhs.food[0].match
-            if lhsBest != rhsBest { return lhsBest > rhsBest }
-            let lhsLiked = lhs.food.filter { $0.match != .preferredType }.count
-            let rhsLiked = rhs.food.filter { $0.match != .preferredType }.count
-            if lhsLiked != rhsLiked { return lhsLiked > rhsLiked }
-            return lhs.offset < rhs.offset
+        var saved = compatibleSaved.map { Candidate(charger: $0, offset: 0, isSaved: true) }
+        let checked = try await checkDriving(&candidates, saved: &saved, context: context)
+        if foodIncomplete { notes.append("Some food checks didn’t finish, so results may be incomplete.") }
+        if checked.failures > 0 { notes.append("Some driving estimates were unavailable; results may be incomplete.") }
+        notes.append("Charger data: AFDC. U.S. public DC-fast stations; not live availability.")
+        if let warning = AFDCChargerProvider.shared.warning { notes.append(warning) }
+        let segmentStart = geometry.length * min(1, window.lower / total)
+        let segmentEnd = geometry.length * min(1, window.upper / total)
+        let segmentCoordinates = (0...100).map { index in
+            geometry.coordinate(at: segmentStart + (segmentEnd - segmentStart) * Double(index) / 100)
         }
-        if foodStops.count > drivingCheckLimit {
-            notices.append("Driving times were checked for the \(drivingCheckLimit) best food matches.")
+        return RouteStopResults(
+            context: context,
+            stopSegment: MKPolyline(coordinates: segmentCoordinates, count: segmentCoordinates.count),
+            stops: RouteStop.ranked(checked.stops),
+            otherChargers: candidates.map(\.routeCharger) + saved.map(\.routeCharger),
+            notes: notes
+        )
+    }
+
+    /// Checks the next chargers the first search skipped: food near the
+    /// closest unchecked ones, then driving time for the best food found.
+    func checkMore(_ results: RouteStopResults) async throws -> RouteStopResults {
+        var candidates = results.otherChargers.map(Candidate.init)
+        let pending = candidates.indices.filter { !candidates[$0].foodChecked }
+        var unchecked = pending.map { candidates[$0] }
+        let check = try await checkFood(for: &unchecked, taste: results.context.taste)
+        for (slot, index) in pending.enumerated() { candidates[index] = unchecked[slot] }
+        var none: [Candidate] = []
+        let checked = try await checkDriving(&candidates, saved: &none, context: results.context)
+        var updated = results
+        updated.stops = RouteStop.ranked(results.stops + checked.stops)
+        updated.otherChargers = candidates.map(\.routeCharger)
+        if check.incomplete || checked.failures > 0,
+           !updated.notes.contains(where: { $0.hasPrefix("Some checks didn’t finish") }) {
+            updated.notes.insert("Some checks didn’t finish; try again to check the rest.", at: 0)
         }
-        let checked: [Candidate] = compatibleSaved.map { Candidate(charger: $0, offset: 0) }
-            + foodStops.prefix(drivingCheckLimit)
+        return updated
+    }
+
+    /// Checks one charger the person opened: its food, from `food` when it
+    /// was just looked up, then its driving time. It becomes a result when it
+    /// has food and fits the window and detour limit.
+    func check(_ chargerID: UUID, food: [MKMapItem]?, in results: RouteStopResults) async throws -> RouteStopResults {
+        guard let index = results.otherChargers.firstIndex(where: { $0.id == chargerID }) else { return results }
+        var candidate = Candidate(results.otherChargers[index])
+        let taste = results.context.taste
+        if !candidate.foodChecked {
+            let items: [MKMapItem]
+            if let food {
+                items = food
+            } else {
+                progress = "Checking food near this charger…"
+                let found = try await places.searchFood(around: candidate.charger.coordinate, radius: taste.maximumWalkingMeters)
+                foodIndex.record(found.map(\.mapItem), for: candidate.charger, walkingMeters: taste.maximumWalkingMeters)
+                items = found.map(\.mapItem)
+            }
+            candidate.food = StopFood.matching(
+                near: candidate.charger.mapItem.location,
+                from: items + candidate.anchorFood,
+                taste: taste
+            )
+            candidate.foodChecked = true
+        }
+        var candidates = [candidate]
+        var none: [Candidate] = []
+        let checked = try await checkDriving(&candidates, saved: &none, context: results.context, limit: 1)
+        var updated = results
+        updated.otherChargers.remove(at: index)
+        if let stop = checked.stops.first {
+            updated.stops = RouteStop.ranked(results.stops + [stop])
+        } else {
+            updated.otherChargers.insert(candidates[0].routeCharger, at: index)
+        }
+        return updated
+    }
+
+    /// Driving checks for every saved charger and the `limit` best food stops
+    /// in `candidates`. Checked candidates that fit become stops; the others
+    /// are marked with why they don't. Candidates that are results are
+    /// removed from `candidates` and `saved`.
+    private func checkDriving(
+        _ candidates: inout [Candidate],
+        saved: inout [Candidate],
+        context: RouteSearchContext,
+        limit: Int? = nil
+    ) async throws -> (stops: [RouteStop], failures: Int) {
+        let foodStops = candidates.indices.filter { !candidates[$0].food.isEmpty && candidates[$0].drive == nil }
+            .sorted { lhsIndex, rhsIndex in
+                let lhs = candidates[lhsIndex], rhs = candidates[rhsIndex]
+                let lhsBest = lhs.food[0].match, rhsBest = rhs.food[0].match
+                if lhsBest != rhsBest { return lhsBest > rhsBest }
+                let lhsLiked = lhs.food.filter { $0.match != .preferredType }.count
+                let rhsLiked = rhs.food.filter { $0.match != .preferredType }.count
+                if lhsLiked != rhsLiked { return lhsLiked > rhsLiked }
+                return lhs.offset < rhs.offset
+            }
+            .prefix(limit ?? drivingCheckLimit)
+        let walk = context.taste.maximumWalkingMeters
+        let total = saved.count + foodStops.count
         var stops: [RouteStop] = []
         var failures = 0
-        for (index, candidate) in checked.enumerated() {
+        var resultIDs: Set<UUID> = []
+
+        func drive(_ candidate: inout Candidate, number: Int) async throws {
             try Task.checkCancellation()
-            progress = "Checking driving time \(index + 1) of \(checked.count)…"
+            progress = "Checking driving time \(number) of \(total)…"
             let charger = candidate.charger
             do {
-                let first = try await drivingRoute(from: origin, to: charger.mapItem)
+                let first = try await drivingRoute(from: context.origin, to: charger.mapItem)
                 let minutes = first.expectedTravelTime / 60
                 let miles = first.distance / 1609.344
-                guard window.contains(minutes: minutes, miles: miles) else { continue }
-                let second = try await drivingRoute(from: charger.mapItem, to: destination.mapItem)
-                let detour = max(0, (first.expectedTravelTime + second.expectedTravelTime - route.expectedTravelTime) / 60)
-                guard detour <= maximumDetour else { continue }
-                var food = candidate.food
-                if food.isEmpty {
+                guard context.window.contains(minutes: minutes, miles: miles) else {
+                    candidate.drive = .outsideWindow(arrivalMinutes: minutes, arrivalMiles: miles)
+                    return
+                }
+                let second = try await drivingRoute(from: charger.mapItem, to: context.destination)
+                let detour = max(0, (first.expectedTravelTime + second.expectedTravelTime - context.route.expectedTravelTime) / 60)
+                guard detour <= context.maximumDetour else {
+                    candidate.drive = .overDetour(detourMinutes: detour)
+                    return
+                }
+                if candidate.food.isEmpty && !candidate.foodChecked {
                     // Saved chargers are kept even without food; look it up now that they qualify.
                     if let found = try? await places.searchFood(around: charger.coordinate, radius: walk) {
                         foodIndex.record(found.map(\.mapItem), for: charger, walkingMeters: walk)
-                        food = StopFood.matching(near: charger.mapItem.location, from: found.map(\.mapItem), taste: taste)
+                        candidate.food = StopFood.matching(near: charger.mapItem.location, from: found.map(\.mapItem), taste: context.taste)
+                        candidate.foodChecked = true
                     } else {
                         try Task.checkCancellation()
-                        foodIncomplete = true
                     }
                 }
                 stops.append(RouteStop(
                     charger: charger,
                     placement: .route(arrivalMinutes: minutes, arrivalMiles: miles, detourMinutes: detour),
-                    food: food
+                    food: candidate.food
                 ))
+                resultIDs.insert(charger.id)
             } catch {
                 try Task.checkCancellation()
                 let ns = error as NSError
@@ -492,24 +728,19 @@ final class RouteStopService: ObservableObject {
                 failures += 1
             }
         }
-        try Task.checkCancellation()
-        if foodIncomplete { notices.append("Some food checks didn’t finish, so results may be incomplete.") }
-        if failures > 0 { notices.append("Some driving estimates were unavailable; results may be incomplete.") }
-        notices.append("Charger data: AFDC. U.S. public DC-fast stations; not live availability.")
-        if let warning = AFDCChargerProvider.shared.warning { notices.append(warning) }
-        let segmentStart = geometry.length * min(1, window.lower / total)
-        let segmentEnd = geometry.length * min(1, window.upper / total)
-        let segmentCoordinates = (0...100).map { index in
-            geometry.coordinate(at: segmentStart + (segmentEnd - segmentStart) * Double(index) / 100)
+
+        var number = 0
+        for index in saved.indices {
+            number += 1
+            try await drive(&saved[index], number: number)
         }
-        return RouteStopResults(route: route,
-                                stopSegment: MKPolyline(coordinates: segmentCoordinates, count: segmentCoordinates.count),
-                                windowDescription: "\(Int(window.lower))–\(Int(window.upper)) \(window.unit.rawValue.lowercased()) ahead · Max detour \(Int(maximumDetour)) min",
-                                stops: RouteStop.ranked(stops),
-                                destinationName: destination.mapItem.name ?? destinationQuery,
-                                startCoordinate: origin.location.coordinate,
-                                destinationCoordinate: destination.mapItem.location.coordinate,
-                                notice: notices.joined(separator: " "))
+        for index in foodStops {
+            number += 1
+            try await drive(&candidates[index], number: number)
+        }
+        candidates.removeAll { resultIDs.contains($0.charger.id) }
+        saved.removeAll { resultIDs.contains($0.charger.id) }
+        return (stops, failures)
     }
 
     /// Chargers in `region` that have food the person would want within a

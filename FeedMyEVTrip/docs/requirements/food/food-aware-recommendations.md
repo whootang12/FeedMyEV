@@ -10,7 +10,7 @@ The app looks for restaurants the person likes that happen to have a charger in 
 
 ### R1. Food before recommendation
 
-A route stop is recommended only after its food within the walking limit is known. Chargers within 150 m of each other share one food lookup. A search makes at most 16 food lookups. Spots with a liked restaurant go first, then those closest to the route. The notice says how many spots were not checked.
+A route stop is recommended only after its food within the walking limit is known. Chargers within 150 m of each other share one food lookup. A search makes at most 16 food lookups. Spots with a liked restaurant go first, then those closest to the route. On a route, the unchecked chargers stay on the map and can be checked later; see [route search](../search/route-search.md) R8a.
 
 ### R2. Matching food required
 

@@ -91,6 +91,16 @@ struct SearchView: View {
     @State private var isSyncingChargerNote = false
     @State private var areaSearchTask: Task<Void, Never>?
     @State private var foodSearchTask: Task<Void, Never>?
+    /// Checks of route chargers the first search skipped. Each waits for the
+    /// one before it, so they build on the latest results.
+    @State private var routeCheckTask: Task<Void, Never>?
+    @State private var isCheckingMoreChargers = false
+    /// The route charger whose driving time is being checked.
+    @State private var checkingChargerID: UUID?
+    @AppStorage(RouteWindowSettings.unitKey) private var windowUnit = RouteWindowSettings.defaultUnit
+    @AppStorage(RouteWindowSettings.lowerKey) private var windowLower = RouteWindowSettings.defaultLower
+    @AppStorage(RouteWindowSettings.upperKey) private var windowUpper = RouteWindowSettings.defaultUpper
+    @AppStorage(DrivingDetour.storageKey) private var maximumDetour = DrivingDetour.defaultMinutes
 
     init() {
         _cameraPosition = State(initialValue: .region(startingRegion))
@@ -210,6 +220,18 @@ struct SearchView: View {
                     }
                 }
             }
+            if let others = routeResults?.otherChargers {
+                // Every other charger in the stop window, in gray. Opening one checks it.
+                ForEach(others) { other in
+                    Annotation(other.charger.name, coordinate: other.charger.coordinate) {
+                        Button { previewResult(other.charger) } label: {
+                            RouteChargerPin(other: other, isSelected: selectedCharger?.id == other.id)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(other.charger.name), \(routeChargerStatus(other))")
+                    }
+                }
+            }
             if isShowingStopArea {
                 ForEach(nearbyFood, id: \.self) { food in
                     Annotation(food.name ?? "Food", coordinate: food.location.coordinate) {
@@ -326,6 +348,12 @@ struct SearchView: View {
                         ScrollView {
                             if let selectedCharger, let stop = routeStop(for: selectedCharger) {
                                 Text(stop.summary).font(.caption).padding(.horizontal)
+                            } else if let selectedCharger, let other = routeCharger(for: selectedCharger) {
+                                Text(routeChargerStatus(other))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal)
                             }
                             let foods = carouselFood
                             if !foods.isEmpty {
@@ -399,10 +427,14 @@ struct SearchView: View {
                 case .results:
                     if includesStopWindow {
                         DisclosureGroup(isExpanded: $isResultsStopWindowExpanded) {
-                            Text("Places you’ve saved come first, then your saved chains, then other food you like. Each is within your walking limit of a charger that fits the stop window and detour limit.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .padding(.top, 8)
+                            VStack(alignment: .leading, spacing: 14) {
+                                StopWindowEditor()
+                                searchRouteAgainButton
+                                Text("Places you’ve saved come first, then your saved chains, then other food you like. Each is within your walking limit of a charger that fits the stop window and detour limit.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.top, 12)
                         } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("Target Stop Window").font(.headline)
@@ -426,16 +458,60 @@ struct SearchView: View {
                             onOpenCharger: { previewResult(stop.charger) }
                         )
                     }
+                    checkMoreChargersButton
                     if let notice = routeResults?.notice ?? nearbyResults?.notice {
                         Text(notice).font(.caption).foregroundStyle(.secondary)
                     }
                 case .restaurants:
                     SearchPreferenceSections()
+                    searchRouteAgainButton
                 case .charging:
                     ChargingPreferencesCard()
+                    searchRouteAgainButton
                 }
             }
             .padding()
+        }
+    }
+
+    /// Searches the same drive again with the preferences as they are now.
+    /// Only route results have it; it opens the results tab to show progress.
+    @ViewBuilder
+    private var searchRouteAgainButton: some View {
+        if routeResults != nil {
+            Button {
+                withAnimation(.snappy) { resultsTab = .results }
+                searchRouteAgain()
+            } label: {
+                Label("Search this drive again", systemImage: "arrow.clockwise")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(isSearching)
+        }
+    }
+
+    /// Checks the next chargers a route search skipped.
+    @ViewBuilder
+    private var checkMoreChargersButton: some View {
+        if isCheckingMoreChargers {
+            ProgressView(stopService.progress)
+                .frame(maxWidth: .infinity)
+        } else if let results = routeResults, results.uncheckedCount > 0, !isSearching {
+            let button = Button(action: checkMoreRouteChargers) {
+                VStack(spacing: 2) {
+                    Label("Check more chargers", systemImage: "magnifyingglass")
+                        .font(.headline)
+                    Text("\(results.uncheckedCount) in this window not checked yet")
+                        .font(.caption)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            if results.stops.isEmpty {
+                button.buttonStyle(.borderedProminent)
+            } else {
+                button.buttonStyle(.bordered)
+            }
         }
     }
 
@@ -673,11 +749,123 @@ struct SearchView: View {
         isShowingStopArea = false
         showsSearchHere = false
         suppressesNextCameraPrompt = true
-        message = results.stops.isEmpty
-            ? "No food you like is near a charger in this window. Try a wider window, a larger detour, or a longer walk."
-            : nil
+        message = emptyRouteMessage(results)
+        isResultsStopWindowExpanded = results.stops.isEmpty
         let rect = results.route.polyline.boundingMapRect
         cameraPosition = .rect(rect.insetBy(dx: -rect.width * 0.12, dy: -rect.height * 0.12))
+    }
+
+    private func emptyRouteMessage(_ results: RouteStopResults) -> String? {
+        guard results.stops.isEmpty else { return nil }
+        if results.uncheckedCount > 0 {
+            return "No food you like has turned up at the chargers checked so far. Check more chargers, open a gray charger on the map to check it, or change the stop window above or your food or charging preferences in the tabs, and search again."
+        }
+        return "No food you like is near a charger in this window. Change the stop window above, or your food or charging preferences in the tabs, and search again."
+    }
+
+    /// Searches the same drive again with the stop window, detour, and food
+    /// preferences as they are now.
+    private func searchRouteAgain() {
+        guard let results = routeResults else { return }
+        cancelActiveSearches()
+        selectedCharger = nil
+        message = nil
+        isSearching = true
+        stopService.progress = "Searching again…"
+        let context = results.context.with(
+            window: StopWindow(unit: windowUnit, lower: windowLower, upper: windowUpper),
+            maximumDetour: maximumDetour,
+            taste: currentTaste
+        )
+        let saved = savedStops.map { ChargerResult(savedStop: $0) }
+        areaSearchTask = Task {
+            do {
+                let updated = try await stopService.search(context, savedChargers: saved)
+                try Task.checkCancellation()
+                showRouteResults(updated)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = searchMessage(for: error)
+            }
+            isSearching = false
+        }
+    }
+
+    /// Food and driving checks for the next chargers the route search skipped.
+    private func checkMoreRouteChargers() {
+        isCheckingMoreChargers = true
+        enqueueRouteCheck(onFinish: { isCheckingMoreChargers = false }) { results in
+            try await stopService.checkMore(results)
+        }
+    }
+
+    /// Checks a route charger the person opened, using `food` when it was
+    /// just looked up. It becomes a result if it fits.
+    private func checkRouteCharger(_ id: UUID, food: [MKMapItem]?) {
+        guard routeResults?.otherChargers.first(where: { $0.id == id })?.needsCheck == true else { return }
+        checkingChargerID = id
+        enqueueRouteCheck(onFinish: { if checkingChargerID == id { checkingChargerID = nil } }) { results in
+            guard results.otherChargers.first(where: { $0.id == id })?.needsCheck == true else { return results }
+            return try await stopService.check(id, food: food, in: results)
+        }
+    }
+
+    /// Runs `update` on the latest route results after any check already
+    /// running, then shows what it found.
+    private func enqueueRouteCheck(
+        onFinish: @escaping () -> Void,
+        _ update: @escaping (RouteStopResults) async throws -> RouteStopResults
+    ) {
+        let previous = routeCheckTask
+        routeCheckTask = Task {
+            await previous?.value
+            defer { if !Task.isCancelled { onFinish() } }
+            guard !Task.isCancelled, let results = routeResults else { return }
+            do {
+                let updated = try await update(results)
+                try Task.checkCancellation()
+                applyRouteUpdate(updated)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = searchMessage(for: error)
+            }
+        }
+    }
+
+    private func applyRouteUpdate(_ results: RouteStopResults) {
+        routeResults = results
+        chargers = results.stops.map(\.charger)
+        message = emptyRouteMessage(results)
+        // A charger that just became a result shows its food from the result.
+        if let selectedCharger, let stop = routeStop(for: selectedCharger), !stop.food.isEmpty {
+            nearbyFood = stop.food.map(\.mapItem)
+        }
+    }
+
+    private func routeCharger(for charger: ChargerResult) -> RouteCharger? {
+        routeResults?.otherChargers.first { $0.id == charger.id }
+    }
+
+    /// Why a route charger isn't a result, or what's being checked.
+    private func routeChargerStatus(_ other: RouteCharger) -> String {
+        if checkingChargerID == other.id { return "Checking driving time…" }
+        switch other.status {
+        case .foodNotChecked:
+            return isLoadingFood && selectedCharger?.id == other.id ? "Checking food…" : "Not checked yet"
+        case .drivingNotChecked:
+            return "\(RestaurantCountBadge.spokenCount(other.food.count)); driving time not checked yet"
+        case .noFood:
+            return "No matching food within a \(maximumWalkingMinutes)-minute walk"
+        case let .outsideWindow(arrivalMinutes, arrivalMiles):
+            return "Outside your stop window: \(Int(arrivalMinutes.rounded())) min · \(Int(arrivalMiles.rounded())) mi ahead"
+        case let .overDetour(detourMinutes):
+            let limit = Int(routeResults?.context.maximumDetour ?? maximumDetour)
+            return "Adds about \(Int(detourMinutes.rounded(.up))) min of driving, over your \(limit)-minute detour limit"
+        }
     }
 
     private var panelState: StopPanelState {
@@ -886,9 +1074,10 @@ struct SearchView: View {
         foodSearchTask?.cancel()
         searchService.cancelActiveSearch()
         // Route results already found this stop's food, best match first.
-        if let stop = routeStop(for: charger), !stop.food.isEmpty {
-            nearbyFood = stop.food.map(\.mapItem)
+        if let food = routeStop(for: charger)?.food ?? routeCharger(for: charger)?.food, !food.isEmpty {
+            nearbyFood = food.map(\.mapItem)
             isLoadingFood = false
+            checkRouteCharger(selectedID, food: nil)
             return
         }
         foodSearchTask = Task {
@@ -913,6 +1102,7 @@ struct SearchView: View {
                 guard selectedCharger?.id == selectedID else { return }
                 nearbyFood = localResults
                 if isShowingStopArea { showStopDetails() }
+                checkRouteCharger(selectedID, food: places.map(\.mapItem))
             } catch is CancellationError {
                 return
             } catch {
@@ -1112,6 +1302,10 @@ struct SearchView: View {
     }
 
     private func cancelActiveSearches() {
+        routeCheckTask?.cancel()
+        routeCheckTask = nil
+        isCheckingMoreChargers = false
+        checkingChargerID = nil
         areaSearchTask?.cancel()
         foodSearchTask?.cancel()
         searchService.cancelActiveSearch()

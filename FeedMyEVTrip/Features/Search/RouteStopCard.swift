@@ -162,3 +162,33 @@ struct RouteStopCard: View {
     .padding()
     .background(Color(uiColor: .systemGroupedBackground))
 }
+
+/// A route charger that isn't a result: gray, with its count of places to
+/// eat when it has food, or a charger symbol when it doesn't. Chargers that
+/// were checked and turned down are paler than ones still to check.
+struct RouteChargerPin: View {
+    let other: RouteCharger
+    var isSelected = false
+
+    var body: some View {
+        Group {
+            if !other.food.isEmpty {
+                RestaurantCountBadge(
+                    count: other.food.count,
+                    color: .gray,
+                    isSeen: !other.needsCheck,
+                    size: isSelected ? 36 : 24
+                )
+            } else {
+                Image(systemName: other.needsCheck ? "questionmark.circle.fill" : "bolt.circle.fill")
+                    .font(isSelected ? .title : .body)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .gray)
+                    .padding(2)
+                    .background(.black.opacity(0.6), in: Circle())
+                    .opacity(other.needsCheck ? 1 : 0.55)
+            }
+        }
+        .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
+    }
+}
