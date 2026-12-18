@@ -144,6 +144,9 @@ final class MapSearchService: ObservableObject {
     /// Resolves the place behind a chosen suggestion. Falls back to a text
     /// search only for suggestions that have no MapKit completion.
     func resolve(_ suggestion: LocationSearchSuggestion) async throws -> SearchPlace? {
+        if let mapItem = suggestion.mapItem {
+            return SearchPlace(mapItem: mapItem, identifier: mapItem.identifier?.rawValue)
+        }
         guard let completion = suggestion.completion else {
             return try await resolveDestination(suggestion.query)
         }
