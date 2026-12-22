@@ -776,6 +776,25 @@ struct SearchView: View {
         isResultsStopWindowExpanded = results.stops.isEmpty
         let rect = results.route.polyline.boundingMapRect
         cameraPosition = .rect(rect.insetBy(dx: -rect.width * 0.12, dy: -rect.height * 0.12))
+        continueSparseRouteSearch(results)
+    }
+
+    private func continueSparseRouteSearch(_ results: RouteStopResults) {
+        guard results.coverage.shouldContinue(distinctFoodStops: results.distinctFoodStopCount,
+                                             additionalBatches: 0, paused: results.automaticChecksPaused) else { return }
+        isCheckingMoreChargers = true
+        stopService.progress = "Looking for more stops…"
+        routeCheckTask = Task {
+            defer { if !Task.isCancelled { isCheckingMoreChargers = false } }
+            do {
+                try await stopService.continueSparseSearch(results) { updated in
+                    applyRouteUpdate(updated)
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = searchMessage(for: error)
+            }
+        }
     }
 
     private func emptyRouteMessage(_ results: RouteStopResults) -> String? {
@@ -783,7 +802,7 @@ struct SearchView: View {
         if results.uncheckedCount > 0 {
             return "No food you like has turned up at the chargers checked so far. Check more chargers, turn on Show other chargers and open a gray pin to check it, or change the stop window above or your food or charging preferences in the tabs, and search again."
         }
-        return "No food you like is near a charger in this window. Change the stop window above, or your food or charging preferences in the tabs, and search again."
+        return "No checked charger meets your food, stop window, and detour preferences. Change the stop window above, or your food or charging preferences in the tabs, and search again."
     }
 
     /// Searches the same drive again with the stop window, detour, and food
@@ -843,7 +862,12 @@ struct SearchView: View {
     ) {
         let previous = routeCheckTask
         routeCheckTask = Task {
-            await previous?.value
+            await withTaskCancellationHandler {
+                await previous?.value
+            } onCancel: {
+                // The queued task owns cancellation of the work it waits for.
+                previous?.cancel()
+            }
             defer { if !Task.isCancelled { onFinish() } }
             guard !Task.isCancelled, let results = routeResults else { return }
             do {

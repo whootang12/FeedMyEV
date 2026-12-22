@@ -32,6 +32,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-18: Sparse route searches should automatically continue after first results toward six distinct restaurant stops, within a bounded request budget, and show checked, pending, and exclusion counts without relaxing food, walking, or driving preferences.
+
 - 2026-12-17: Route maps show only result chargers by default. A Show other chargers toggle reveals the gray non-result chargers; this replaces the always-visible pins in the 2026-12-09 entry.
 
 - 2026-12-09: Route results never dead-end. Every charger in the stop window stays on the map (gray when not a result), Check more chargers continues the food check, opening a gray charger checks it on the fly, and the stop window, food preferences, and charging preferences can be changed in the results to search the same drive again.
