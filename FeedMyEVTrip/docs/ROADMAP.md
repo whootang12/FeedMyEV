@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-08
+Last updated: 2026-12-17
 
 How the app works today is in the [overview](OVERVIEW.md).
 
@@ -33,6 +33,10 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 - Multi-stop trips and CarPlay
 - Accounts, payments, StoreKit and iCloud sync
 - Visit history ("Been here") and advanced saved-stop sorting and filtering
+
+## Results-only route map (done)
+
+Implemented 2026-12-17: route maps start with only result chargers. **Show other chargers** reveals the gray pins when wanted; checking more chargers and opening gray pins remain available. See [R8a of route search](requirements/search/route-search.md).
 
 ## Restaurant-count map pins (done)
 

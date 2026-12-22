@@ -43,6 +43,10 @@
 				"docs/screenshots/apple-maps-chargers/01-results.png",
 				"docs/screenshots/apple-maps-chargers/02-charger-details.png",
 				"docs/screenshots/dealership-setting.png",
+				"docs/screenshots/route-search/01-results-map.png",
+				"docs/screenshots/route-search/02-coverage.png",
+				"docs/screenshots/route-search/03-other-chargers.png",
+				"docs/screenshots/route-search/README.md",
 				"docs/TestFlight/WhatToTest.en-US.txt",
 			);
 			target = 000000000000000100000000 /* FeedMyEVTrip */;
@@ -303,6 +307,8 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming trips in your calendar appear as destinations when you search.";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Contacts with addresses appear as destinations when you search.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location helps find EV chargers and nearby food around you.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -344,6 +350,8 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming trips in your calendar appear as destinations when you search.";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Contacts with addresses appear as destinations when you search.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location helps find EV chargers and nearby food around you.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;

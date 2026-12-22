@@ -19,6 +19,8 @@ struct SearchView: View {
     @StateObject private var searchService = MapSearchService()
     @StateObject private var stopService = RouteStopService()
     @StateObject private var locationCompleter = LocationSearchCompleter()
+    @StateObject private var personalPlaces = PersonalPlacesService()
+    @StateObject private var recentSearches = RecentSearches()
     @AppStorage(FoodPreferenceKeys.maximumWalkingMinutes)
     private var maximumWalkingMinutes = FoodPreferenceKeys.defaultWalkingMinutes
     @AppStorage(HiddenChains.storageKey) private var hiddenChains = ""
@@ -70,6 +72,7 @@ struct SearchView: View {
     @State private var nearbyResults: NearbyStopResults?
     @State private var resultsTab = ResultsTab.results
     @State private var isResultsStopWindowExpanded = false
+    @State private var showsOtherChargers = false
     @State private var chargers: [ChargerResult] = []
     /// Result chargers opened since the current results appeared.
     @State private var seenChargerIDs: Set<UUID> = []
@@ -222,7 +225,7 @@ struct SearchView: View {
                     }
                 }
             }
-            if let others = routeResults?.otherChargers {
+            if showsOtherChargers, let others = routeResults?.otherChargers {
                 // Every other charger in the stop window, in gray. Opening one checks it.
                 ForEach(others) { other in
                     Annotation(other.charger.name, coordinate: other.charger.coordinate) {
@@ -257,26 +260,38 @@ struct SearchView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            Button {
-                searchesAfterLocationRequest = false
-                if locationService.location != nil {
-                    moveMapToCurrentLocation()
-                } else {
-                    waitingForNearbyLocation = true
-                    locationService.requestCurrentLocation()
+            VStack(alignment: .trailing, spacing: 10) {
+                if let results = routeResults, !results.otherChargers.isEmpty, selectedCharger == nil {
+                    Toggle(isOn: $showsOtherChargers) {
+                        Label("Show other chargers", systemImage: "bolt.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .toggleStyle(.button)
+                    .tint(.blue)
+                    .padding(6)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                 }
-            } label: {
-                Image(systemName: "location.fill")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 42, height: 42)
+                Button {
+                    searchesAfterLocationRequest = false
+                    if locationService.location != nil {
+                        moveMapToCurrentLocation()
+                    } else {
+                        waitingForNearbyLocation = true
+                        locationService.requestCurrentLocation()
+                    }
+                } label: {
+                    Image(systemName: "location.fill")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 42, height: 42)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.blue)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
+                .accessibilityLabel("Go to current location")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.blue)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
             .padding(.trailing, 12)
             .padding(.bottom, panelSize.height(availableHeight: 800) + 12)
-            .accessibilityLabel("Go to current location")
         }
     }
 
@@ -325,6 +340,9 @@ struct SearchView: View {
                 PlaceSearchPanel(
                     query: $destination,
                     suggestions: locationCompleter.suggestions,
+                    contactSuggestions: personalPlaces.contactSuggestions(matching: destination),
+                    upcoming: personalPlaces.upcoming,
+                    recents: recentSearches.suggestions,
                     onCancel: cancelPlaceSearch,
                     onSelect: selectLocationSuggestion
                 )
@@ -549,6 +567,7 @@ struct SearchView: View {
         isPlaceSearchPresented = true
         panelSize = .expanded
         locationCompleter.clear()
+        personalPlaces.refresh(from: locationService.location, searchService: searchService)
     }
 
     private func cancelPlaceSearch() {
@@ -568,6 +587,7 @@ struct SearchView: View {
                     return
                 }
                 try Task.checkCancellation()
+                recentSearches.record(suggestion)
                 destination = suggestion.title
                 selectedDestinationSubtitle = suggestion.subtitle.isEmpty ? nil : suggestion.subtitle
                 selectedDestinationPlace = place
@@ -737,6 +757,7 @@ struct SearchView: View {
     private func showRouteResults(_ results: RouteStopResults) {
         cancelActiveSearches()
         routeResults = results
+        showsOtherChargers = false
         nearbyResults = nil
         showsNearbyResults = false
         isEditingSearch = false
@@ -760,7 +781,7 @@ struct SearchView: View {
     private func emptyRouteMessage(_ results: RouteStopResults) -> String? {
         guard results.stops.isEmpty else { return nil }
         if results.uncheckedCount > 0 {
-            return "No food you like has turned up at the chargers checked so far. Check more chargers, open a gray charger on the map to check it, or change the stop window above or your food or charging preferences in the tabs, and search again."
+            return "No food you like has turned up at the chargers checked so far. Check more chargers, turn on Show other chargers and open a gray pin to check it, or change the stop window above or your food or charging preferences in the tabs, and search again."
         }
         return "No food you like is near a charger in this window. Change the stop window above, or your food or charging preferences in the tabs, and search again."
     }

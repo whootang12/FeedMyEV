@@ -316,6 +316,12 @@ private struct PreferenceRowLabel: View {
 struct PlaceSearchPanel: View {
     @Binding var query: String
     let suggestions: [LocationSearchSuggestion]
+    /// Contacts with an address whose name matches the query, listed first.
+    var contactSuggestions: [LocationSearchSuggestion] = []
+    /// Far-away calendar events in the next two weeks. Hidden when empty.
+    var upcoming: [LocationSearchSuggestion] = []
+    /// Destinations chosen before, most recent first. Hidden when empty.
+    var recents: [LocationSearchSuggestion] = []
     let onCancel: () -> Void
     let onSelect: (LocationSearchSuggestion) -> Void
     @FocusState private var isSearchFocused: Bool
@@ -342,10 +348,10 @@ struct PlaceSearchPanel: View {
                 .padding(.bottom, 12)
 
                 if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    PlaceSearchDiscoveryContent(onSelect: onSelect)
+                    PlaceSearchDiscoveryContent(upcoming: upcoming, recents: recents, onSelect: onSelect)
                 } else {
                     LazyVStack(spacing: 0) {
-                        ForEach(suggestions) { suggestion in
+                        ForEach(contactSuggestions + suggestions) { suggestion in
                             PlaceSuggestionRow(suggestion: suggestion) {
                                 onSelect(suggestion)
                             }
@@ -369,8 +375,8 @@ private struct PlaceSuggestionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: "mappin.and.ellipse")
-                    .foregroundStyle(.blue)
+                Image(systemName: suggestion.kind.systemImage)
+                    .foregroundStyle(suggestion.kind == .event ? .red : .blue)
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(suggestion.title)
@@ -394,18 +400,10 @@ private struct PlaceSuggestionRow: View {
 }
 
 private struct PlaceSearchDiscoveryContent: View {
+    let upcoming: [LocationSearchSuggestion]
+    let recents: [LocationSearchSuggestion]
     let onSelect: (LocationSearchSuggestion) -> Void
 
-    private let recentSearches = [
-        LocationSearchSuggestion(title: "Richmond, VA", subtitle: "Virginia, United States"),
-        LocationSearchSuggestion(title: "New Haven, CT", subtitle: "Connecticut, United States"),
-        LocationSearchSuggestion(title: "New York, NY", subtitle: "New York, United States"),
-        LocationSearchSuggestion(title: "Baltimore Inner Harbor", subtitle: "Baltimore, Maryland"),
-        LocationSearchSuggestion(title: "Princeton, NJ", subtitle: "New Jersey, United States"),
-        LocationSearchSuggestion(title: "Philadelphia, PA", subtitle: "Pennsylvania, United States"),
-        LocationSearchSuggestion(title: "Washington, DC", subtitle: "District of Columbia"),
-        LocationSearchSuggestion(title: "Wilmington, DE", subtitle: "Delaware, United States")
-    ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -427,22 +425,39 @@ private struct PlaceSearchDiscoveryContent: View {
                     .accessibilityLabel("Add a common location")
                 }
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Recents").font(.title2.bold())
-                    ScrollView(.horizontal) {
-                        LazyHStack(alignment: .top, spacing: 12) {
-                            ForEach(Array(recentSearches.chunked(into: 4).enumerated()), id: \.offset) { _, page in
-                                VStack(spacing: 0) {
-                                    ForEach(page) { recent in
-                                        PlaceSuggestionRow(suggestion: recent) { onSelect(recent) }
-                                    }
+                if !upcoming.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Upcoming").font(.title2.bold())
+                        VStack(spacing: 0) {
+                            ForEach(upcoming) { event in
+                                PlaceSuggestionRow(suggestion: event) { onSelect(event) }
+                                if event != upcoming.last {
+                                    Divider().padding(.leading, 54)
                                 }
-                                .frame(width: 320)
-                                .background(.background.opacity(0.82), in: RoundedRectangle(cornerRadius: 16))
                             }
                         }
+                        .background(.background.opacity(0.82), in: RoundedRectangle(cornerRadius: 16))
                     }
-                    .scrollIndicators(.hidden)
+                }
+
+                if !recents.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Recents").font(.title2.bold())
+                        ScrollView(.horizontal) {
+                            LazyHStack(alignment: .top, spacing: 12) {
+                                ForEach(Array(recents.chunked(into: 2).enumerated()), id: \.offset) { _, page in
+                                    VStack(spacing: 0) {
+                                        ForEach(page) { recent in
+                                            PlaceSuggestionRow(suggestion: recent) { onSelect(recent) }
+                                        }
+                                    }
+                                    .frame(width: 320)
+                                    .background(.background.opacity(0.82), in: RoundedRectangle(cornerRadius: 16))
+                                }
+                            }
+                        }
+                        .scrollIndicators(.hidden)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 10) {

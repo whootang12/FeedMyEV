@@ -44,7 +44,7 @@ Accepted stops are ordered by increasing detour. A partial failure of some drivi
 
 A route result keeps every charger in the stop window that isn't a result, with why: food not checked, driving time not checked, no matching food, outside the window, or over the detour limit. The notice gives these counts instead of a count of unchecked spots.
 
-All of them are shown on the map in gray. One with matching food shows its restaurant count; one without shows a charger symbol, or a question mark when it hasn't been checked. Chargers that were checked and turned down are paler.
+The map shows only result chargers by default, including when there are no results. A **Show other chargers** toggle above the location button reveals or hides the other chargers in gray without changing the results list or running a search. It is available in the route overview when there are other chargers, stays set while opening a charger and returning, and resets off for a new route search or Search this drive again. One with matching food shows its restaurant count; one without shows a charger symbol, or a question mark when it hasn't been checked. Chargers that were checked and turned down are paler.
 
 While any charger hasn't been checked, the results list offers **Check more chargers** with how many remain. It runs the same food check (at most 16 Apple Maps lookups) on the unchecked chargers, then driving checks for the 10 best new food stops, and adds those that fit. It is the prominent action when there are no results.
 
@@ -81,13 +81,15 @@ The route shows a start marker, a destination marker, and a highlighted segment 
 | TC17 | R9 | Integration | A route search succeeds | The map is shown | Start, destination, and the window highlight are visible, and listed stops match the calculated window |
 | TC18 | R7 | Unit | No detour is stored | The setting is read | It is 5 minutes |
 | TC19 | R7 | Unit | The stored detour is 30 | The app launches | It is 15 |
-| TC20 | R8a | Integration | 55 spots in the window, 16 looked up, none with food | Route search finishes | No results; every charger is a gray pin; Check more chargers shows the unchecked count and the window card is expanded |
+| TC20 | R8a | Integration | 55 spots in the window, 16 looked up, none with food | Route search finishes | No results; gray pins are hidden until Show other chargers is enabled; Check more chargers shows the unchecked count and the window card is expanded |
 | TC21 | R8a | Integration | Results with unchecked chargers | Check more chargers is tapped | Up to 16 more spots are looked up, fitting food stops are added, and the unchecked count drops |
 | TC22 | R8a | Integration | An unchecked gray charger with food that fits | It is opened | Its food is shown, its driving time is checked, and its pin becomes a restaurant-count pin |
 | TC23 | R8a | Integration | A gray charger with food that adds 12 minutes when the limit is 5 | It is opened | The drawer says it adds about 12 minutes, over the 5-minute limit, and it stays gray |
 | TC24 | R8b | Integration | Route results | The window is widened and Search this drive again is tapped | The route isn't recalculated and results use the new window |
 | TC25 | R8b | Integration | Route results | Fast food is turned on in the restaurant tab and Search this drive again is tapped there | The results tab opens, the route isn't recalculated, and fast food can appear in results |
 | TC26 | R8b | Integration | Route results | CHAdeMO-only is set in the charging tab and the drive is searched again | Only chargers with CHAdeMO appear, as results or gray pins |
+| TC27 | R8a | UI | Route results with other chargers | Toggle Show other chargers on and off | Only results initially; gray pins appear when on and disappear when off; results list and camera remain unchanged |
+| TC28 | R8a | UI | Show other chargers enabled | Open a gray charger, return, then search the drive again | Toggle remains on after returning; new search resets it off |
 
 ## Later unit-test notes
 

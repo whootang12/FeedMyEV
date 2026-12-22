@@ -39,7 +39,7 @@ Both follow the same steps:
 5. Route search only: check real driving time and detour for the 10 best food stops.
 6. Rank results: saved places, then saved chains, then other food. Ties go to the smaller detour, or the stop nearer the center of a nearby search.
 
-On a route, every other charger in the stop window stays on the map in gray: ones not checked yet, ones without food you'd want, and ones outside the window or detour limit. **Check more chargers** looks up food at the next unchecked spots and checks driving time for what it finds. Opening a gray charger checks it on the spot and makes it a result if it fits. The stop window, food preferences, and charging preferences can be changed from the results and the same drive searched again without re-entering it.
+On a route, the map shows only result chargers by default. **Show other chargers**, above the location button, toggles the other chargers in the stop window in gray: ones not checked yet, ones without food you'd want, and ones outside the window or detour limit. **Check more chargers** looks up food at the next unchecked spots and checks driving time for what it finds. Opening a gray charger checks it on the spot and makes it a result if it fits. The stop window, food preferences, and charging preferences can be changed from the results and the same drive searched again without re-entering it.
 
 Each result leads with its best restaurant and the walk to it, then arrival time or distance, detour, other food there, and the charger.
 
@@ -58,7 +58,7 @@ Charger details also offer network actions for Tesla, ChargePoint, Electrify Ame
 | Apple Maps charger listings | Opening charger details looks for a confident Apple EV-charger match. Matched chargers use Apple’s name for the session and open its actual place card; unmatched chargers offer a Maps search. Availability is viewed in Apple Maps where provided. |
 | Saved chargers | List and map with notes. Considered when they fit the trip or area and charger preferences. |
 | Restaurant details | Address, phone, website, walking directions in Apple Maps, Google Maps and Yelp links. Save or hide the chain. |
-| Destination search | Suggestions as you type a destination. |
+| Destination search | Suggestions as you type a destination, with matching contacts that have an address listed first. Before typing, Recents lists destinations you chose before, newest first, and an Upcoming section lists calendar events in the next two weeks more than about 100 miles away, when there are any. |
 
 ## Food types
 
