@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-17
+Last updated: 2026-12-21
 
 How the app works today is in the [overview](OVERVIEW.md).
 
@@ -33,6 +33,12 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 - Multi-stop trips and CarPlay
 - Accounts, payments, StoreKit and iCloud sync
 - Visit history ("Been here") and advanced saved-stop sorting and filtering
+
+## Sparse route results (implemented; road-trip validation pending)
+
+Route searches now show initial results and automatically check up to two additional batches toward six distinct restaurant-led stops. Counts show pending checks and separate food, window, and detour exclusions. Throttling preserves completed results and pauses automatic checking. A Boston–Pennington simulator run on 2026-12-21 verified initial results remain visible during automatic checks and survive an incomplete request; the run retained four results and offered manual continuation. Validate with actual iPhone preferences and cache, including throttling and queued-check cancellation; six results are a target, not a guarantee.
+
+Next coverage improvements to evaluate: distribute candidates across the stop window, improve time-window sampling, and retry negative food findings sooner. These are not part of the automatic-continuation change.
 
 ## Results-only route map (done)
 

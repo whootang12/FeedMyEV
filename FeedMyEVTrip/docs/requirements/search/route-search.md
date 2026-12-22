@@ -26,11 +26,11 @@ Distance is measured along the route polyline. A requested distance is clamped t
 
 ### R5. Corridor
 
-Unsaved candidates must fall inside the route’s bounding rectangle expanded by 8 km, within 8 km of the polyline, and inside the stop window expanded by 12% for minutes or 2% for miles. They are ordered by perpendicular offset. At most 12 unsaved candidates receive a driving-time check.
+Unsaved candidates must fall inside the route’s bounding rectangle expanded by 8 km, within 8 km of the polyline, and inside the stop window expanded by 12% for minutes or 2% for miles. They are ordered by perpendicular offset. Each batch checks food at up to 16 uncached charging spots, then driving time for up to 10 unsaved candidates with matching food, prioritized by food match and then route offset.
 
 ### R6. Saved candidates
 
-Saved chargers skip the corridor filter and the 12-candidate cap. Each is replaced by the matching catalog station when one exists, then kept only when [connector preferences](../chargers/connector-preferences.md) allow it. Matching uses AFDC station ID, then Apple place ID, then a distance of 20 meters or less.
+Saved chargers skip the corridor filter and the initial 10-candidate driving cap. Each is replaced by the matching catalog station when one exists, then kept only when [connector preferences](../chargers/connector-preferences.md) allow it. Matching uses AFDC station ID, then Apple place ID, then a distance of 20 meters or less.
 
 ### R7. Detour
 
@@ -38,7 +38,7 @@ Detour minutes are the driving time from the origin to the charger plus the char
 
 ### R8. Order and notice
 
-Accepted stops are ordered by increasing detour. A partial failure of some driving requests adds a notice that results may be incomplete. A throttled driving request fails the search. When more than 12 unsaved candidates exist, the notice says only 12 plus saved stops were checked.
+Accepted stops are ordered by food match, then increasing detour. Partial failures add an incomplete-results notice. Throttling during candidate checks preserves completed results and pauses automatic continuation. Coverage reports candidate chargers checked and qualifying, food checks pending, driving checks pending, no matching food, outside the stop window, and over the detour limit separately. These counts describe candidates found by the approximate corridor, not every charger on the entire drive; multiple qualifying chargers can share one restaurant card.
 
 ### R8a. Unchecked chargers stay available
 
@@ -49,6 +49,12 @@ The map shows only result chargers by default, including when there are no resul
 While any charger hasn't been checked, the results list offers **Check more chargers** with how many remain. It runs the same food check (at most 16 Apple Maps lookups) on the unchecked chargers, then driving checks for the 10 best new food stops, and adds those that fit. It is the prominent action when there are no results.
 
 Opening a gray charger zooms to it and shows its food, looking it up if needed. If its food or driving time hadn't been checked, it is checked then; a charger with food that fits the window and detour becomes a result. Otherwise the drawer says why it isn't one, such as the detour it would add.
+
+### R8a.1. Automatic continuation for sparse results
+
+First results appear without waiting for additional batches. If fewer than six distinct restaurant-led stops are present, unchecked candidates remain, and the first batch completed without failures or throttling, automatically run up to two more batches. Saved chargers without food do not count toward the target. Chargers sharing a lead restaurant count once.
+
+Publish each completed batch while preserving the current map and selection. Stop automatic checking at six distinct food stops, after two additional batches, when no candidates remain, when a batch makes no progress in either food checks or completed candidate checks, or after incomplete/throttled requests. The target is checked between batches, so a batch may produce more than six results. Each batch allows up to 16 fresh food lookups and 10 driving checks (up to two driving requests per candidate). Initial saved-charger checks and saved-chain searches are separate. Check more chargers remains available after automatic checking finishes. Starting another search cancels the old work, including checks queued behind automatic continuation, and prevents stale updates. A throttle during saved-chain lookup also prevents fresh food and driving requests for the remainder of that batch. All preferences remain unchanged.
 
 ### R8b. Change the window or preferences from results
 
@@ -69,19 +75,19 @@ The route shows a start marker, a destination marker, and a highlighted segment 
 | TC5 | R4 | Unit | A polyline with one point | Its length and a projection are requested | Length is 0 and the projection offset is infinite |
 | TC6 | R4 | Unit | A straight segment with a repeated vertex | A nearby coordinate is projected | Along-route distance and offset match the closest segment, and the zero-length vertex does not break the fraction |
 | TC7 | R5 | Unit | Candidates at 7.9 km and 8.1 km from the polyline, inside the window | The corridor filter runs | Only the 7.9 km candidate remains, and it is ordered before farther candidates |
-| TC8 | R5 | Unit | 13 unsaved candidates pass the corridor | Driving checks are selected | Only the 12 with the smallest offset are checked |
+| TC8 | R5 | Unit | 13 unsaved candidates with food pass the corridor | Driving checks are selected | Only the 10 highest-priority candidates with food are checked in the first batch |
 | TC9 | R6 | Unit | A saved stop matches a catalog station by AFDC ID, and that station is NACS-only while NACS is off | Candidates are prepared | The saved stop is excluded |
-| TC10 | R6 | Unit | A saved stop has no catalog match and no connector codes | Candidates are prepared | The saved stop remains and is not subject to the 12-candidate cap |
+| TC10 | R6 | Unit | A saved stop has no catalog match and no connector codes | Candidates are prepared | The saved stop remains and is not subject to the initial 10-candidate driving cap |
 | TC11 | R6 | Unit | Two chargers have different IDs and coordinates 19 meters apart, then 21 meters apart | `ChargerResult.matches` is evaluated | 19 meters matches; 21 meters does not, unless an AFDC or place ID matches |
 | TC12 | R7 | Unit | Direct travel is 100 minutes, origin-to-charger is 70, and charger-to-destination is 50 | Detour is calculated | Detour is 20 minutes |
 | TC13 | R7 | Unit | The two legs sum to less than the direct trip | Detour is calculated | Detour is 0 |
 | TC14 | R7 | Unit | Maximum detour is 15 minutes | A stop’s detour is 15 and another is 16 | Only the 15-minute stop is kept |
-| TC15 | R8 | Unit | Accepted detours are 12, 4, and 9 minutes | Results are returned | Order is 4, 9, 12 |
-| TC16 | R8 | Integration | One driving request is throttled | Route search runs | The search fails with the throttled error and does not return a partial list as success |
+| TC15 | R8 | Unit | Accepted detours are 12, 4, and 9 minutes | Results are returned | For equal food matches, order is 4, 9, 12 |
+| TC16 | R8 | Integration | One driving request is throttled | Route search runs | Completed candidate results are retained, a throttling notice appears, and automatic checking pauses |
 | TC17 | R9 | Integration | A route search succeeds | The map is shown | Start, destination, and the window highlight are visible, and listed stops match the calculated window |
 | TC18 | R7 | Unit | No detour is stored | The setting is read | It is 5 minutes |
 | TC19 | R7 | Unit | The stored detour is 30 | The app launches | It is 15 |
-| TC20 | R8a | Integration | 55 spots in the window, 16 looked up, none with food | Route search finishes | No results; gray pins are hidden until Show other chargers is enabled; Check more chargers shows the unchecked count and the window card is expanded |
+| TC20 | R8a | Integration | 55 spots in the window, 16 looked up, none with food | Route search finishes | No initial results; gray pins stay hidden; automatic continuation checks more candidates, then Check more chargers shows any remainder and the window card is expanded |
 | TC21 | R8a | Integration | Results with unchecked chargers | Check more chargers is tapped | Up to 16 more spots are looked up, fitting food stops are added, and the unchecked count drops |
 | TC22 | R8a | Integration | An unchecked gray charger with food that fits | It is opened | Its food is shown, its driving time is checked, and its pin becomes a restaurant-count pin |
 | TC23 | R8a | Integration | A gray charger with food that adds 12 minutes when the limit is 5 | It is opened | The drawer says it adds about 12 minutes, over the 5-minute limit, and it stays gray |
@@ -90,7 +96,24 @@ The route shows a start marker, a destination marker, and a highlighted segment 
 | TC26 | R8b | Integration | Route results | CHAdeMO-only is set in the charging tab and the drive is searched again | Only chargers with CHAdeMO appear, as results or gray pins |
 | TC27 | R8a | UI | Route results with other chargers | Toggle Show other chargers on and off | Only results initially; gray pins appear when on and disappear when off; results list and camera remain unchanged |
 | TC28 | R8a | UI | Show other chargers enabled | Open a gray charger, return, then search the drive again | Toggle remains on after returning; new search resets it off |
+| TC29 | R8a.1 | Unit | Two distinct food stops and pending candidates | Continuation is evaluated | Continue unless paused or two additional batches have run |
+| TC30 | R8a.1 | Unit | Ten chargers but only two lead restaurants | Continuation is evaluated | Restaurant count, not charger count, controls the target |
+| TC31 | R8a.1 | Unit | No pending candidates, no progress, six distinct stops, or request failure | Continuation is evaluated | Stop automatic checking |
+| TC32 | R8 | Unit | Mixed result and exclusion statuses | Coverage is rendered | Counts sum to all candidate chargers; window and detour failures are separate |
+| TC33 | R8a.1 | Integration | Sparse initial results | Additional batch completes | Initial cards remain usable and new results appear without resetting the map |
+| TC34 | R8a.1 | Integration | Automatic batch running | A new route search starts | Old work is cancelled and cannot replace new results |
+| TC35 | R8a.1 | Integration | Boston to Pennington, NJ | Search using device preferences | Record coverage after each batch and confirm the target/budget/stop reason; do not assume six qualifying stops exist |
+
+| TC36 | R8a.1 | Unit | Food checks finish but driving remains pending | Total pending count stays the same | Continue within the batch budget because food checking made progress |
+| TC37 | R8a.1 | Integration | A gray-charger check is queued behind automatic checking | A new search starts | Cancellation reaches the active batch and every queued check; no old results replace the new search |
+| TC38 | R8 | Integration | Saved-chain lookup is throttled | Initial search continues | Cached food can be processed, but no fresh food or driving requests run in that batch |
 
 ## Later unit-test notes
 
 `StopWindow`, `RouteGeometry`, detour math, candidate capping, and `ChargerResult.matches` can be tested without a live route. TC16 and TC17 need MapKit.
+
+Standalone coverage and continuation-policy checks: `swiftc FeedMyEVTrip/Services/RouteSearchCoverage.swift Tests/RouteSearchCoverageChecks.swift -o /tmp/route-search-coverage-checks && /tmp/route-search-coverage-checks`. Live MapKit throttling, progressive UI updates, and Boston–Pennington still require device/simulator validation.
+
+### Validation — 2026-12-21
+
+Debug iOS Simulator build and standalone coverage checks passed. On the iPhone 17 simulator, Boston–Pennington with a 1.5–2.5-hour window, five-minute walk and detour limits, and all food types showed four results while an automatic driving batch continued. After an incomplete request the app retained those four results, paused automatic checking, and offered Check more chargers. Coverage was 21 of 67 candidates checked: four qualifying, 12 outside the window, five over detour, 30 food-pending, and 16 driving-pending. Other chargers stayed hidden by default. This run validates progressive display and pause behavior, not a guarantee of six stops. Live throttling and cancelling a gray-charger check queued behind automatic work still need targeted verification.
