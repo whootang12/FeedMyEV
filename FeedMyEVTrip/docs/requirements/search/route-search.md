@@ -26,7 +26,7 @@ Distance is measured along the route polyline. A requested distance is clamped t
 
 ### R5. Corridor
 
-Unsaved candidates must fall inside the route’s bounding rectangle expanded by 8 km, within 8 km of the polyline, and inside the stop window expanded by 12% for minutes or 2% for miles. They are ordered by perpendicular offset. Each batch checks food at up to 16 uncached charging spots, then driving time for up to 10 unsaved candidates with matching food, prioritized by food match and then route offset.
+Unsaved candidates must fall inside the route’s bounding rectangle expanded by 8 km, within 8 km of the polyline, and inside the stop window expanded by 12% for minutes or 2% for miles. Each batch checks food at up to 16 uncached charging spots, then driving time for up to 10 unsaved candidates with matching food, prioritized by food match. Within equal food priorities, both lookup stages prefer candidates estimated inside the requested window over those in the expanded margins, then smaller route offsets.
 
 ### R6. Saved candidates
 
@@ -34,11 +34,11 @@ Saved chargers skip the corridor filter and the initial 10-candidate driving cap
 
 ### R7. Detour
 
-Detour minutes are the driving time from the origin to the charger plus the charger to the destination, minus the direct trip, divided by 60, and never below 0. A stop is kept only when that value is at most the Driving detour setting. Its choices are 3, 5, 10, and 15 minutes, and the default is 5. It can be changed in Preferences, in the search drawer's Charging needs, and in the route's stop window. A stored value that is no longer a choice, such as the former 20, 30, or 45 minutes, becomes 15 at launch; the earlier 10 is kept. Detours do not include charging or meal time.
+The direct route and first leg share a departure time across all batches. The onward leg starts at estimated charger arrival. Detour minutes are the driving time from the origin to the charger plus the charger to the destination, minus the direct trip, divided by 60, and never below 0. A stop is kept only when that value is at most the Driving detour setting. Its choices are 3, 5, 10, and 15 minutes, and the default is 5. It can be changed in Preferences, in the search drawer's Charging needs, and in the route's stop window. A stored value that is no longer a choice, such as the former 20, 30, or 45 minutes, becomes 15 at launch; the earlier 10 is kept. Detours do not include charging or meal time.
 
 ### R8. Order and notice
 
-Accepted stops are ordered by food match, then increasing detour. Partial failures add an incomplete-results notice. Throttling during candidate checks preserves completed results and pauses automatic continuation. Coverage reports candidate chargers checked and qualifying, food checks pending, driving checks pending, no matching food, outside the stop window, and over the detour limit separately. These counts describe candidates found by the approximate corridor, not every charger on the entire drive; multiple qualifying chargers can share one restaurant card.
+Accepted stops are ordered by food match, then increasing detour. Empty results explain pending checks, missing chargers or food, or driving exclusions. Partial failures add an incomplete-results notice. Throttling during candidate checks preserves completed results and pauses automatic continuation. Coverage reports candidate chargers checked and qualifying, food checks pending, driving checks pending, no matching food, outside the stop window, and over the detour limit separately. These counts describe candidates found by the approximate corridor, not every charger on the entire drive; multiple qualifying chargers can share one restaurant card.
 
 ### R8a. Unchecked chargers stay available
 
@@ -107,6 +107,8 @@ The route shows a start marker, a destination marker, and a highlighted segment 
 | TC36 | R8a.1 | Unit | Food checks finish but driving remains pending | Total pending count stays the same | Continue within the batch budget because food checking made progress |
 | TC37 | R8a.1 | Integration | A gray-charger check is queued behind automatic checking | A new search starts | Cancellation reaches the active batch and every queued check; no old results replace the new search |
 | TC38 | R8 | Integration | Saved-chain lookup is throttled | Initial search continues | Cached food can be processed, but no fresh food or driving requests run in that batch |
+| TC39 | R5 | Integration | Somerville, MA to Pennington, NJ with a 2–3 hour window and 5-minute walk | Equally ranked spots compete for checks | Spots estimated inside the window precede margin spots, including in later batches |
+| TC40 | R7 | Unit | First leg takes 140 minutes | Onward directions are requested | Departure is 140 minutes after the direct trip starts |
 
 ## Later unit-test notes
 
