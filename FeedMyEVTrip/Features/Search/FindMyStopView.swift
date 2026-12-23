@@ -43,6 +43,7 @@ struct FindMyStopView: View {
     @State private var isStopWindowExpanded = false
     @State private var isSearching = false
     @State private var errorMessage: String?
+    @State private var options: [RouteSearchContext] = []
     @State private var searchTask: Task<Void, Never>?
     let onResults: (RouteStopResults) -> Void
 
@@ -78,8 +79,8 @@ struct FindMyStopView: View {
                     ProgressView(service.progress)
                     Button("Cancel search") { cancel(); isSearching = false }
                 } else {
-                    Button(action: search) {
-                        Label("Search", systemImage: "magnifyingglass")
+                    Button(action: { search() }) {
+                        Label("Show routes", systemImage: "map")
                             .font(.headline).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
@@ -91,6 +92,12 @@ struct FindMyStopView: View {
         }
         .onAppear {
             if locationService.location == nil { locationService.requestCurrentLocation() }
+        }
+        .sheet(isPresented: Binding(get: { !options.isEmpty }, set: { if !$0 { options = [] } })) {
+            RoutePicker(options: options, summary: stopWindowSummary) { choice in
+                options = []
+                search(choice)
+            }
         }
         .onDisappear(perform: cancel)
     }
@@ -193,7 +200,7 @@ struct FindMyStopView: View {
         SearchPreferenceValues.stopWindowDescription(unit: unit, lower: lower, upper: upper)
     }
 
-    private func search() {
+    private func search(_ choice: RouteSearchContext? = nil) {
         isSearching = true
         errorMessage = nil
         let destinationQuery = destination.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -201,18 +208,23 @@ struct FindMyStopView: View {
         let taste = FoodTaste.current(savedChains: savedChains, savedPlaces: savedRestaurants)
         searchTask = Task {
             do {
-                let result = try await service.find(
-                    originQuery: origin.trimmingCharacters(in: .whitespacesAndNewlines),
-                    location: locationService.location,
-                    destinationQuery: destinationQuery,
-                    destinationPlace: destinationPlace,
-                    window: StopWindow(unit: unit, lower: lower, upper: upper),
-                    maximumDetour: maximumDetour,
-                    savedChargers: savedStops.map { ChargerResult(savedStop: $0) },
-                    taste: taste
-                )
-                try Task.checkCancellation()
-                onResults(result)
+                if let choice {
+                    let result = try await service.search(choice, savedChargers: savedStops.map { ChargerResult(savedStop: $0) })
+                    try Task.checkCancellation()
+                    onResults(result)
+                } else {
+                    let routes = try await service.routeOptions(
+                        originQuery: origin.trimmingCharacters(in: .whitespacesAndNewlines),
+                        location: locationService.location,
+                        destinationQuery: destinationQuery,
+                        destinationPlace: destinationPlace,
+                        window: StopWindow(unit: unit, lower: lower, upper: upper),
+                        maximumDetour: maximumDetour,
+                        taste: taste
+                    )
+                    try Task.checkCancellation()
+                    options = routes
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 switch error {
@@ -235,5 +247,104 @@ struct FindMyStopView: View {
     private func cancel() {
         searchTask?.cancel()
         service.cancel()
+    }
+}
+
+private struct RoutePicker: View {
+    @Environment(\.dismiss) private var dismiss
+    let options: [RouteSearchContext]
+    let summary: String
+    let onSearch: (RouteSearchContext) -> Void
+    @State private var selection: Int?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Label {
+                        Text("Estimated stop window · \(summary)")
+                    } icon: {
+                        Image(systemName: "circle.fill").foregroundStyle(.orange)
+                    }
+                    .font(.subheadline)
+                    ForEach(options.indices, id: \.self) { index in
+                        let option = options[index]
+                        let fits = option.windowTotal > option.window.lower
+                        Button { selection = index } label: {
+                            RoutePreview(option: option, number: index + 1, selected: selection == index)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!fits)
+                        .accessibilityAddTraits(selection == index ? .isSelected : [])
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(options.count == 1 ? "Review route" : "Choose a route")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Back") { dismiss() }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    if let selection { onSearch(options[selection]) }
+                } label: {
+                    Text("Search for food and chargers").bold().frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(selection == nil)
+                .padding().background(.regularMaterial)
+            }
+            .onAppear {
+                if options.count == 1, let only = options.first, only.windowTotal > only.window.lower {
+                    selection = 0
+                }
+            }
+        }
+    }
+}
+
+private struct RoutePreview: View {
+    let option: RouteSearchContext
+    let number: Int
+    let selected: Bool
+
+    var body: some View {
+        let route = option.route
+        let rect = route.polyline.boundingMapRect
+        let fits = option.windowTotal > option.window.lower
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(route.name.isEmpty ? "Route \(number)" : "Via \(route.name)").font(.headline)
+                    let duration = Duration.seconds(route.expectedTravelTime).formatted(.units(allowed: [.hours, .minutes]))
+                    Text("\(duration) · \(Int((route.distance / 1609.344).rounded())) mi")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2).foregroundStyle(selected ? Color.blue : .secondary)
+            }
+            Map(initialPosition: .rect(rect.insetBy(dx: -rect.width * 0.12, dy: -rect.height * 0.12)), interactionModes: []) {
+                MapPolyline(route.polyline).stroke(.blue, lineWidth: 4)
+                if fits {
+                    MapPolyline(RouteGeometry(polyline: route.polyline).stopSegment(option.window, total: option.windowTotal))
+                        .stroke(.orange, lineWidth: 7)
+                }
+            }
+            .frame(height: 180)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            if !fits {
+                Text("This drive ends before your stop window. Go back to choose an earlier window.")
+                    .font(.subheadline)
+            }
+        }
+        .padding(12)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? Color.blue : .secondary.opacity(0.3), lineWidth: 2))
+        .contentShape(Rectangle())
     }
 }

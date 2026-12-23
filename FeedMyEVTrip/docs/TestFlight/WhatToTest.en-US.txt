@@ -1,17 +1,7 @@
-Sparse route results
-- Route searches show initial results, then automatically check up to two more batches toward six distinct restaurant stops. Six is a target, not a guarantee; food, walking, charging, and detour preferences stay unchanged.
-- Results show checked and pending charger counts, plus separate exclusions for food, stop window, and detour.
-- Incomplete or throttled requests pause automatic checking while keeping completed results. Check more chargers remains available.
+Choose a driving route before searching for food and chargers
 
-Please test
-- Search Boston to Pennington with your usual preferences. Initial results should stay usable while more checks run; new results should not reset the map or selection.
-- Verify restaurant stops sharing the same lead restaurant count once. Saved chargers without food should not satisfy the six-stop target.
-- Confirm Show other chargers is off initially and reveals pending/excluded chargers when enabled.
-- After automatic checking finishes or pauses, try Check more chargers.
-- Open a gray charger while automatic checks run, then close results and start a different search. Old checks must not replace the new results.
-- If Apple Maps limits requests, confirm existing results remain visible and checking pauses. Retry manually later.
-
-Validation so far
-- Debug simulator build and standalone coverage/continuation checks passed.
-- Boston-Pennington simulator testing retained four results during further checks and after an incomplete request, with manual continuation available.
-- Live throttling and cancellation of queued charger checks still need targeted iPhone testing.
+- Try Philadelphia to Boston. Tap Show routes and compare the orange stop windows, driving times, and distances.
+- Pick a different route and tap Search for food and chargers. Check that the results map follows your selection.
+- Change the window in results and search the same drive again. Try both hours and miles.
+- Try a short drive that ends before your window. Go back and choose an earlier window.
+- If Apple Maps offers only one usable route for the trip, check that you can review it before starting the search.

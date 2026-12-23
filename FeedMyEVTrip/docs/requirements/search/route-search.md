@@ -8,6 +8,12 @@ Code: `FeedMyEVTrip/Services/RouteStopService.swift`, `FeedMyEVTrip/Features/Sea
 
 ## Requirements
 
+### Route choice before search
+
+Request alternate driving routes from MapKit. Show each route’s name, duration, miles and map with the estimated window in orange. Use the same fraction of route length in previews and results, clipping the end at the destination. Time windows assume uniform speed for display. Actual arrival checks still use driving directions.
+
+Test multiple routes with different durations and distances in both units. Verify no charger or food lookup starts until confirmation, Back returns to editing, a single valid route is preselected, and a drive ending at or before the lower bound is disabled. Select the second route and verify results and repeat searches retain its geometry and detour baseline.
+
 ### R1. Stop window
 
 A stop window has a unit of minutes or miles and an inclusive lower and upper bound. `StopWindow.contains` uses minutes when the unit is minutes, and miles when the unit is miles.
