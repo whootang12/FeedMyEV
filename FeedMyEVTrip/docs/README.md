@@ -46,3 +46,11 @@ Station data comes from the Alternative Fuels Data Center. AFDC supplies data as
 ## TestFlight release notes
 
 Before each requested build, update `FeedMyEVTrip/docs/TestFlight/WhatToTest.en-US.txt` with user-visible changes and focused testing instructions. The root `TestFlight` symlink exposes these notes beside the Xcode project, where Xcode Cloud reads them for TestFlight’s What to Test field. The notes are excluded from the app target. Verify the published notes after the build finishes.
+
+## Xcode Cloud previews
+
+The GitHub Actions workflow in `.github/workflows/preview.yml` must be on the default branch. In Xcode Cloud, keep **Preview Tag Added** enabled with **Tag Changes → Custom Tags → preview** (exact match). Reserve this lightweight tag for previews. The Actions token needs permission to create and update it. No Apple key is needed in GitHub.
+
+Update What to Test on the PR branch before labeling. Add the **preview** label to an open PR from this repository. GitHub creates or moves the shared `preview` tag to the PR head commit. New commits while labeled also request previews. Removing the label stops future requests without canceling builds. Forks are skipped. The tag points to the latest request, and reapplying the label while it still points to the same commit does nothing.
+
+Verify the tag SHA against the PR head in Actions, then check **Preview Tag Added** in Xcode Cloud for that SHA. A successful GitHub job only confirms the tag step. TestFlight delivery depends on the Apple workflow’s archive and distribution settings.

@@ -102,3 +102,4 @@ Preferences for AI assistants working in this repository. Read this before makin
 - 2026-09-26: Charger connector preferences are CCS, NACS, and CHAdeMO. A stop stays in results when it has at least one selected connector.
 - 2026-09-26: Detailed feature requirements and test cases live in `FeedMyEVTrip/docs/requirements/`, one feature per file.
 - 2026-09-27: Keep product direction separate from concrete search-page behavior, which belongs in `docs/requirements/search/search-experience.md` and related feature requirement files. (Product direction now lives in `OVERVIEW.md` and `ROADMAP.md`.)
+- 2026-12-23: Use the GitHub PR label `preview` to request an Xcode Cloud build through the existing “Preview Tag Added” workflow, which watches the exact Git tag `preview`.
