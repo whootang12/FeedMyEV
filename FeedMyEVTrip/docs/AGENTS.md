@@ -32,6 +32,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-23: Detours and arrivals for results and gray charger pins must follow the selected route shown on the map.
+
 - 2026-12-23: Show driving route choices with the stop window highlighted on each before starting a food and charger search for the selected route.
 
 - 2026-12-18: Sparse route searches should automatically continue after first results toward six distinct restaurant stops, within a bounded request budget, and show checked, pending, and exclusion counts without relaxing food, walking, or driving preferences.

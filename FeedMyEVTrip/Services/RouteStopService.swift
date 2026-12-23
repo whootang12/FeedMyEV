@@ -379,6 +379,27 @@ struct RouteGeometry {
         return MKPolyline(coordinates: coordinates, count: coordinates.count)
     }
 
+    /// Compare evenly spaced points in travel order, so a reverse-direction
+    /// route or a shortcut cannot win just by touching the same endpoints.
+    func matchingRoute(in routes: [MKRoute], section: RouteDetour) -> MKRoute? {
+        let span = section.end - section.start
+        let samples = (0...24).map { MKMapPoint(coordinate(at: section.start + span * Double($0) / 24)) }
+        var best: (route: MKRoute, error: Double)?
+        for route in routes {
+            let candidate = RouteGeometry(polyline: route.polyline)
+            guard candidate.length > 0 else { continue }
+            var error = 0.0
+            for (index, point) in samples.enumerated() {
+                let other = candidate.coordinate(at: candidate.length * Double(index) / 24)
+                error = max(error, point.distance(to: MKMapPoint(other)))
+            }
+            if error <= 250 && error < (best?.error ?? .infinity) {
+                best = (route, error)
+            }
+        }
+        return best?.route
+    }
+
     func projection(of coordinate: CLLocationCoordinate2D) -> (along: Double, offset: Double) {
         let point = MKMapPoint(coordinate)
         var best = (along: 0.0, offset: Double.infinity)
@@ -735,20 +756,55 @@ final class RouteStopService: ObservableObject {
         var throttled = false
         var resultIDs: Set<UUID> = []
 
+        let route = context.route
+        let geometry = RouteGeometry(polyline: route.polyline)
+        var baselines: [RouteDetour: TimeInterval] = [:]
+
+        func waypoint(_ distance: Double) -> MKMapItem {
+            if distance == 0 { return context.origin }
+            if distance == geometry.length { return context.destination }
+            let coordinate = geometry.coordinate(at: distance)
+            return MKMapItem(location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude),
+                             address: nil)
+        }
+
         func drive(_ candidate: inout Candidate, number: Int) async throws {
             try Task.checkCancellation()
             progress = "Checking driving time \(number) of \(total)…"
             let charger = candidate.charger
             do {
-                let first = try await drivingRoute(from: context.origin, to: charger.mapItem)
-                let minutes = first.expectedTravelTime / 60
-                let miles = first.distance / 1609.344
+                let along = geometry.projection(of: charger.coordinate).along
+                let section = RouteDetour(along: along, length: geometry.length)
+                let before = waypoint(section.start)
+                let after = waypoint(section.end)
+                let first = try await drivingRoute(from: before, to: charger.mapItem)
+                let (minutes, miles) = section.arrival(
+                    length: geometry.length, routeSeconds: route.expectedTravelTime, routeMeters: route.distance,
+                    approachSeconds: first.expectedTravelTime, approachMeters: first.distance
+                )
                 guard context.window.contains(minutes: minutes, miles: miles) else {
                     candidate.drive = .outsideWindow(arrivalMinutes: minutes, arrivalMiles: miles)
                     return
                 }
-                let second = try await drivingRoute(from: charger.mapItem, to: context.destination)
-                let detour = max(0, (first.expectedTravelTime + second.expectedTravelTime - context.route.expectedTravelTime) / 60)
+                let uninterrupted: TimeInterval
+                if section.start == 0 && section.end == geometry.length {
+                    uninterrupted = route.expectedTravelTime
+                } else if let cached = baselines[section] {
+                    uninterrupted = cached
+                } else {
+                    let alternatives = try await drivingRoutes(from: before, to: after, alternatives: true)
+                    // A faster parallel road is not the baseline for this stop.
+                    guard let baseline = geometry.matchingRoute(in: alternatives, section: section) else {
+                        failures += 1
+                        return
+                    }
+                    uninterrupted = baseline.expectedTravelTime
+                    baselines[section] = uninterrupted
+                }
+                let second = try await drivingRoute(from: charger.mapItem, to: after)
+                let detour = RouteDetour.minutes(approach: first.expectedTravelTime,
+                                                 departure: second.expectedTravelTime,
+                                                 uninterrupted: uninterrupted)
                 guard detour <= context.maximumDetour else {
                     candidate.drive = .overDetour(detourMinutes: detour)
                     return

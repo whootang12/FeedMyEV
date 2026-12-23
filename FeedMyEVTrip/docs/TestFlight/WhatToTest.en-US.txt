@@ -1,7 +1,7 @@
-Choose a driving route before searching for food and chargers
+Detour estimates on your selected route
 
-- Try Philadelphia to Boston. Tap Show routes and compare the orange stop windows, driving times, and distances.
-- Pick a different route and tap Search for food and chargers. Check that the results map follows your selection.
-- Change the window in results and search the same drive again. Try both hours and miles.
-- Try a short drive that ends before your window. Go back and choose an earlier window.
-- If Apple Maps offers only one usable route for the trip, check that you can review it before starting the search.
+This build compares the drive with and without a charging stop between nearby points on the route you chose.
+
+- Try Boston to Pennington with a 5-minute detour limit. Choose an alternate route and check that the displayed arrival times and detours make sense.
+- Turn on Show other chargers and open a gray pin near the route. If your drive passes Hamden, CT, check the Tesla Supercharger at 2100 Dixwell Avenue that previously showed a 35-minute detour.
+- Change the stop window and search the same drive again. Confirm the selected route stays on the map.
