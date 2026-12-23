@@ -1,17 +1,7 @@
-Sparse route results
-- Route searches show initial results, then automatically check up to two more batches toward six distinct restaurant stops. Six is a target, not a guarantee; food, walking, charging, and detour preferences stay unchanged.
-- Results show checked and pending charger counts, plus separate exclusions for food, stop window, and detour.
-- Incomplete or throttled requests pause automatic checking while keeping completed results. Check more chargers remains available.
+Route timing and detours
+- The drive from a charger now uses traffic expected when you arrive there. Equally ranked stops inside your estimated window get checked first.
+- Empty results explain why stops were excluded or which checks remain.
 
 Please test
-- Search Boston to Pennington with your usual preferences. Initial results should stay usable while more checks run; new results should not reset the map or selection.
-- Verify restaurant stops sharing the same lead restaurant count once. Saved chargers without food should not satisfy the six-stop target.
-- Confirm Show other chargers is off initially and reveals pending/excluded chargers when enabled.
-- After automatic checking finishes or pauses, try Check more chargers.
-- Open a gray charger while automatic checks run, then close results and start a different search. Old checks must not replace the new results.
-- If Apple Maps limits requests, confirm existing results remain visible and checking pauses. Retry manually later.
-
-Validation so far
-- Debug simulator build and standalone coverage/continuation checks passed.
-- Boston-Pennington simulator testing retained four results during further checks and after an incomplete request, with manual continuation available.
-- Live throttling and cancellation of queued charger checks still need targeted iPhone testing.
+- Search from Somerville, MA to Pennington, NJ with a 2–3 hour stop window, a 5-minute walk and a 5-minute detour. Check that arrival and detour estimates fit your limits. Results vary with traffic.
+- Try Check more chargers, then widen the window and search the same drive again. Confirm the limits still apply and any empty results agree with the coverage counts.

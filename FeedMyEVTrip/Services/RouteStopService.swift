@@ -205,6 +205,7 @@ struct RouteSearchContext {
     let origin: MKMapItem
     let destination: MKMapItem
     let destinationName: String
+    let departure: Date
     let route: MKRoute
     let window: StopWindow
     let maximumDetour: Double
@@ -213,7 +214,7 @@ struct RouteSearchContext {
     /// The same drive with a different window, detour, or food taste.
     func with(window: StopWindow, maximumDetour: Double, taste: FoodTaste) -> RouteSearchContext {
         RouteSearchContext(origin: origin, destination: destination, destinationName: destinationName,
-                           route: route, window: window, maximumDetour: maximumDetour, taste: taste)
+                           departure: departure, route: route, window: window, maximumDetour: maximumDetour, taste: taste)
     }
 }
 
@@ -236,6 +237,7 @@ struct RouteCharger: Identifiable {
     let charger: ChargerResult
     /// Distance from the route.
     let offset: CLLocationDistance
+    var inEstimatedWindow = true
     var status: Status
     var food: [StopFood] = []
     /// Liked restaurants found before the food lookup.
@@ -424,6 +426,7 @@ final class RouteStopService: ObservableObject {
         /// Distance from the route, or from the center of a nearby search.
         let offset: CLLocationDistance
         var isSaved = false
+        var inEstimatedWindow = true
         /// Liked food found before the food lookup: saved places and chain matches.
         var anchorFood: [MKMapItem] = []
         var food: [StopFood] = []
@@ -440,6 +443,7 @@ final class RouteStopService: ObservableObject {
         init(_ other: RouteCharger) {
             charger = other.charger
             offset = other.offset
+            inEstimatedWindow = other.inEstimatedWindow
             anchorFood = other.anchorFood
             food = other.food
             switch other.status {
@@ -465,7 +469,8 @@ final class RouteStopService: ObservableObject {
             } else {
                 status = .foodNotChecked
             }
-            return RouteCharger(charger: charger, offset: offset, status: status, food: food, anchorFood: anchorFood)
+            return RouteCharger(charger: charger, offset: offset, inEstimatedWindow: inEstimatedWindow,
+                                status: status, food: food, anchorFood: anchorFood)
         }
     }
 
@@ -501,11 +506,13 @@ final class RouteStopService: ObservableObject {
         guard let destination = resolvedDestination else {
             throw RouteFailure.message("Couldn’t find your destination.")
         }
-        let route = try await drivingRoute(from: origin, to: destination.mapItem)
+        let departure = Date()
+        let route = try await drivingRoute(from: origin, to: destination.mapItem, departure: departure)
         let context = RouteSearchContext(
             origin: origin,
             destination: destination.mapItem,
             destinationName: destination.mapItem.name ?? destinationQuery,
+            departure: departure,
             route: route,
             window: window,
             maximumDetour: maximumDetour,
@@ -555,7 +562,10 @@ final class RouteStopService: ObservableObject {
                 let projection = geometry.projection(of: charger.coordinate)
                 guard projection.along >= start, projection.along <= end,
                       projection.offset <= corridorWidth + walk else { return nil }
-                return Candidate(charger: charger, offset: projection.offset)
+                var candidate = Candidate(charger: charger, offset: projection.offset)
+                let estimate = total * projection.along / geometry.length
+                candidate.inEstimatedWindow = (window.lower...window.upper).contains(estimate)
+                return candidate
             }
 
         // 2. Restaurants the person likes, found before looking at chargers.
@@ -720,6 +730,7 @@ final class RouteStopService: ObservableObject {
                 let lhsLiked = lhs.food.filter { $0.match != .preferredType }.count
                 let rhsLiked = rhs.food.filter { $0.match != .preferredType }.count
                 if lhsLiked != rhsLiked { return lhsLiked > rhsLiked }
+                if lhs.inEstimatedWindow != rhs.inEstimatedWindow { return lhs.inEstimatedWindow }
                 return lhs.offset < rhs.offset
             }
             .prefix(limit ?? drivingCheckLimit)
@@ -735,14 +746,18 @@ final class RouteStopService: ObservableObject {
             progress = "Checking driving time \(number) of \(total)…"
             let charger = candidate.charger
             do {
-                let first = try await drivingRoute(from: context.origin, to: charger.mapItem)
+                let first = try await drivingRoute(from: context.origin, to: charger.mapItem, departure: context.departure)
                 let minutes = first.expectedTravelTime / 60
                 let miles = first.distance / 1609.344
                 guard context.window.contains(minutes: minutes, miles: miles) else {
                     candidate.drive = .outsideWindow(arrivalMinutes: minutes, arrivalMiles: miles)
                     return
                 }
-                let second = try await drivingRoute(from: charger.mapItem, to: context.destination)
+                // Compare traffic at arrival, excluding charging and meal time.
+                let second = try await drivingRoute(
+                    from: charger.mapItem, to: context.destination,
+                    departure: context.departure.addingTimeInterval(first.expectedTravelTime)
+                )
                 let detour = max(0, (first.expectedTravelTime + second.expectedTravelTime - context.route.expectedTravelTime) / 60)
                 guard detour <= context.maximumDetour else {
                     candidate.drive = .overDetour(detourMinutes: detour)
@@ -931,11 +946,15 @@ final class RouteStopService: ObservableObject {
             if known.allSatisfy({ $0 == .deadSpot || $0 == .unwanted }) { return 1 }
             return 0
         }
+        func inWindow(_ members: [Int]) -> Bool {
+            members.contains { snapshot[$0].inEstimatedWindow }
+        }
         let clusters = Self.clusters(of: candidates.map(\.charger.coordinate), within: 150)
             .map { (members: $0, rank: rank($0), priority: isPriority($0)) }
             .sorted { lhs, rhs in
                 if lhs.priority != rhs.priority { return lhs.priority }
                 if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
+                if inWindow(lhs.members) != inWindow(rhs.members) { return inWindow(lhs.members) }
                 return lhs.members.map { snapshot[$0].offset }.min()! < rhs.members.map { snapshot[$0].offset }.min()!
             }
 
@@ -1048,12 +1067,13 @@ final class RouteStopService: ObservableObject {
         return clusters.map(\.members)
     }
 
-    private func drivingRoute(from: MKMapItem, to: MKMapItem) async throws -> MKRoute {
+    private func drivingRoute(from: MKMapItem, to: MKMapItem, departure: Date) async throws -> MKRoute {
         try Task.checkCancellation()
         let request = MKDirections.Request()
         request.source = from
         request.destination = to
         request.transportType = .automobile
+        request.departureDate = departure
         request.requestsAlternateRoutes = false
         let directions = MKDirections(request: request)
         activeDirections = directions

@@ -799,10 +799,25 @@ struct SearchView: View {
 
     private func emptyRouteMessage(_ results: RouteStopResults) -> String? {
         guard results.stops.isEmpty else { return nil }
-        if results.uncheckedCount > 0 {
-            return "No food you like has turned up at the chargers checked so far. Check more chargers, turn on Show other chargers and open a gray pin to check it, or change the stop window above or your food or charging preferences in the tabs, and search again."
+        let counts = results.coverage
+        if counts.unchecked > 0 && results.automaticChecksPaused {
+            return "Some Apple Maps checks couldn’t finish. Tap Check more chargers to try again."
         }
-        return "No checked charger meets your food, stop window, and detour preferences. Change the stop window above, or your food or charging preferences in the tabs, and search again."
+        let reason: String
+        if counts.overDetour > 0 {
+            reason = "The stops checked inside your window exceeded the \(Int(results.context.maximumDetour))-minute detour limit."
+        } else if counts.outsideWindow > 0 {
+            reason = "The stops checked for driving time fell outside your stop window."
+        } else if counts.total == 0 {
+            reason = "No compatible chargers found near this part of the route."
+        } else if counts.drivingPending > 0 {
+            reason = "Matching food found. Driving checks are still pending."
+        } else {
+            reason = "No matching food found within your walking limit at the chargers checked."
+        }
+        return reason + (counts.unchecked > 0
+            ? " Check more chargers or adjust your search."
+            : " Adjust your stop window or preferences and search again.")
     }
 
     /// Searches the same drive again with the stop window, detour, and food
