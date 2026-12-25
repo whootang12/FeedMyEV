@@ -199,6 +199,15 @@ struct FoodTaste {
     }
 }
 
+struct RouteEndpoint {
+    var query: String
+    var place: SearchPlace?
+    var isCurrent = false
+
+    static let current = RouteEndpoint(query: "", isCurrent: true)
+    var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
 /// What a route search needs to keep going after its first results, or to
 /// search the same drive again with a different window.
 struct RouteSearchContext {
@@ -514,33 +523,28 @@ final class RouteStopService: ObservableObject {
         var knownDeadSpots = 0
     }
 
-    func routeOptions(originQuery: String, location: CLLocation?, destinationQuery: String,
-              destinationPlace: SearchPlace? = nil, window: StopWindow, maximumDetour: Double,
-              taste: FoodTaste) async throws -> [RouteSearchContext] {
+    private func resolve(_ endpoint: RouteEndpoint, location: CLLocation?, role: String) async throws -> MKMapItem {
+        if endpoint.isCurrent {
+            guard let location else { throw RouteFailure.message("Enter a \(role) or enable location access.") }
+            return MKMapItem(location: location, address: nil)
+        }
+        if let place = endpoint.place { return place.mapItem }
+        guard let found = try await places.resolveDestination(endpoint.trimmedQuery) else {
+            throw RouteFailure.message("Couldn’t find your \(role).")
+        }
+        return found.mapItem
+    }
+
+    func routeOptions(origin: RouteEndpoint, location: CLLocation?, destination: RouteEndpoint,
+                      window: StopWindow, maximumDetour: Double,
+                      taste: FoodTaste) async throws -> [RouteSearchContext] {
         progress = "Finding your route…"
-        let origin: MKMapItem
-        if originQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            guard let location else { throw RouteFailure.message("Use your location or enter a starting place.") }
-            origin = MKMapItem(location: location, address: nil)
-        } else {
-            guard let found = try await places.resolveDestination(originQuery) else {
-                throw RouteFailure.message("Couldn’t find your starting place.")
-            }
-            origin = found.mapItem
-        }
-        let resolvedDestination: SearchPlace?
-        if let destinationPlace {
-            resolvedDestination = destinationPlace
-        } else {
-            resolvedDestination = try await places.resolveDestination(destinationQuery)
-        }
-        guard let destination = resolvedDestination else {
-            throw RouteFailure.message("Couldn’t find your destination.")
-        }
-        let routes = try await drivingRoutes(from: origin, to: destination.mapItem, alternatives: true)
+        let start = try await resolve(origin, location: location, role: "starting place")
+        let end = try await resolve(destination, location: location, role: "destination")
+        let routes = try await drivingRoutes(from: start, to: end, alternatives: true)
         return routes.map { route in
-            RouteSearchContext(origin: origin, destination: destination.mapItem,
-                               destinationName: destination.mapItem.name ?? destinationQuery,
+            RouteSearchContext(origin: start, destination: end,
+                               destinationName: destination.isCurrent ? "My location" : (end.name ?? destination.trimmedQuery),
                                route: route, window: window, maximumDetour: maximumDetour, taste: taste)
         }
     }

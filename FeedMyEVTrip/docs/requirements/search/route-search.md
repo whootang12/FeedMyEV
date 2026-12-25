@@ -24,7 +24,11 @@ If the direct driving time or distance to the destination is not greater than th
 
 ### R3. Starting place
 
-An empty origin uses the current location. A missing current location fails and asks for a starting place. An origin or destination that cannot be resolved fails with a message naming which place failed.
+Each new drive starts at My location. Type a different start or clear it to restore My location. Swap exchanges both endpoints, including a selected place’s exact map item and My location. When My location is the destination, clearing the start requires a new starting place. Only drives using My location require a device location.
+
+Test a return trip to My location, two swaps with a selected place, editing a swapped place, two typed places without location access, and opening a new drive after overriding its start.
+
+An origin or destination that cannot be resolved fails with a message naming which place failed.
 
 ### R4. Route geometry
 

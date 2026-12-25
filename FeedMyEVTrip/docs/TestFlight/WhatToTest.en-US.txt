@@ -1,7 +1,7 @@
-Detour estimates on your selected route
+Change your starting point and reverse a drive
 
-This build compares the drive with and without a charging stop between nearby points on the route you chose.
-
-- Try Boston to Pennington with a 5-minute detour limit. Choose an alternate route and check that the displayed arrival times and detours make sense.
-- Turn on Show other chargers and open a gray pin near the route. If your drive passes Hamden, CT, check the Tesla Supercharger at 2100 Dixwell Avenue that previously showed a 35-minute detour.
-- Change the stop window and search the same drive again. Confirm the selected route stays on the map.
+- Choose a destination and tap Route. Check that the start defaults to My location.
+- Enter a different starting address. Tap Show routes and check that the previews start there.
+- Go back and tap the swap arrows. Check that the drive reverses. Swap again to restore the original direction.
+- Clear the custom start to restore My location, then swap. Check that the return trip ends at your current location.
+- Start a new drive and confirm it defaults to My location again.

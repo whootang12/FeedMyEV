@@ -29,11 +29,13 @@ struct FindMyStopView: View {
     @StateObject private var service = RouteStopService()
     /// Shared with the search screen so the route form starts with its location.
     @ObservedObject var locationService: LocationService
-    @AppStorage("route.origin") private var origin = ""
-    @Binding var destination: String
-    /// The place chosen from suggestions, with the name that was put in the
-    /// destination field. Used until the person edits that field.
-    var resolvedDestination: (name: String, place: SearchPlace)? = nil
+    @Binding var origin: RouteEndpoint
+    @Binding var destination: RouteEndpoint
+    private var needsLocation: Bool { origin.isCurrent || destination.isCurrent }
+    private var hasEndpoints: Bool {
+        (origin.isCurrent || !origin.trimmedQuery.isEmpty) &&
+        (destination.isCurrent || !destination.trimmedQuery.isEmpty)
+    }
     @AppStorage(RouteWindowSettings.unitKey) private var unit = RouteWindowSettings.defaultUnit
     @AppStorage(RouteWindowSettings.lowerKey) private var lower = RouteWindowSettings.defaultLower
     @AppStorage(RouteWindowSettings.upperKey) private var upper = RouteWindowSettings.defaultUpper
@@ -84,8 +86,7 @@ struct FindMyStopView: View {
                             .font(.headline).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                              (origin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && locationService.location == nil))
+                    .disabled(!hasEndpoints || (needsLocation && locationService.location == nil))
                 }
             }
             .padding().background(.regularMaterial)
@@ -126,20 +127,27 @@ struct FindMyStopView: View {
 
     private var drivingContent: some View {
         VStack(spacing: 14) {
-            routeField(
-                text: $origin,
-                prompt: "My location",
-                color: origin.isEmpty ? .blue : .green,
-                accessibilityLabel: "Route start"
-            )
-            routeField(
-                text: $destination,
-                prompt: "Destination",
-                color: .red,
-                accessibilityLabel: "Route destination"
-            )
+            HStack(spacing: 8) {
+                VStack(spacing: 8) {
+                    routeField($origin, isStart: true)
+                    routeField($destination, isStart: false)
+                }
+                Button {
+                    let previousStart = origin
+                    origin = destination
+                    destination = previousStart
+                    errorMessage = nil
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background(.blue.opacity(0.1), in: Circle())
+                }
+                .accessibilityLabel("Swap start and destination")
+                .disabled(isSearching || !hasEndpoints)
+            }
 
-            if let error = locationService.errorMessage {
+            if needsLocation, let error = locationService.errorMessage {
                 Text(error).font(.caption).foregroundStyle(.red)
             }
 
@@ -174,19 +182,31 @@ struct FindMyStopView: View {
         .background(.background.opacity(0.82), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func routeField(
-        text: Binding<String>,
-        prompt: LocalizedStringKey,
-        color: Color,
-        accessibilityLabel: LocalizedStringKey
-    ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "circle.fill")
-                .foregroundStyle(color)
-                .accessibilityLabel(accessibilityLabel)
-            TextField(prompt, text: text)
+    private func routeField(_ endpoint: Binding<RouteEndpoint>, isStart: Bool) -> some View {
+        let value = endpoint.wrappedValue
+        let defaultValue: RouteEndpoint = isStart && !destination.isCurrent ? .current : RouteEndpoint(query: "")
+        let text = Binding(
+            get: { endpoint.wrappedValue.query },
+            set: { query in
+                endpoint.wrappedValue = query.isEmpty ? defaultValue : RouteEndpoint(query: query)
+                errorMessage = nil
+            }
+        )
+        return HStack(spacing: 10) {
+            Image(systemName: value.isCurrent ? "location.fill" : "circle.fill")
+                .foregroundStyle(value.isCurrent ? Color.blue : (isStart ? .green : .red))
+                .accessibilityHidden(true)
+            TextField(value.isCurrent ? "My location" : (isStart ? "Starting place" : "Destination"), text: text)
                 .textInputAutocapitalization(.words)
                 .font(.body.weight(.semibold))
+                .accessibilityLabel(isStart ? "Route start" : "Route destination")
+                .accessibilityValue(value.isCurrent ? "My location" : value.query)
+            if !value.query.isEmpty {
+                Button { text.wrappedValue = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(defaultValue.isCurrent ? "Use my location" : "Clear place")
+            }
         }
         .padding(14)
         .background(.background.opacity(0.86), in: RoundedRectangle(cornerRadius: 14))
@@ -203,8 +223,6 @@ struct FindMyStopView: View {
     private func search(_ choice: RouteSearchContext? = nil) {
         isSearching = true
         errorMessage = nil
-        let destinationQuery = destination.trimmingCharacters(in: .whitespacesAndNewlines)
-        let destinationPlace = resolvedDestination?.name == destinationQuery ? resolvedDestination?.place : nil
         let taste = FoodTaste.current(savedChains: savedChains, savedPlaces: savedRestaurants)
         searchTask = Task {
             do {
@@ -214,10 +232,9 @@ struct FindMyStopView: View {
                     onResults(result)
                 } else {
                     let routes = try await service.routeOptions(
-                        originQuery: origin.trimmingCharacters(in: .whitespacesAndNewlines),
+                        origin: origin,
                         location: locationService.location,
-                        destinationQuery: destinationQuery,
-                        destinationPlace: destinationPlace,
+                        destination: destination,
                         window: StopWindow(unit: unit, lower: lower, upper: upper),
                         maximumDetour: maximumDetour,
                         taste: taste
