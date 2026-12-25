@@ -32,6 +32,10 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2026-12-24: Suggest places and contacts as either route field is edited. Keep the chosen postal address through swaps and use the custom start in driving directions.
+
+- 2026-12-24: Default each new drive to My location, allow a different starting place, and let the person swap start and destination.
+
 - 2026-12-23: Detours and arrivals for results and gray charger pins must follow the selected route shown on the map.
 
 - 2026-12-23: Show driving route choices with the stop window highlighted on each before starting a food and charger search for the selected route.

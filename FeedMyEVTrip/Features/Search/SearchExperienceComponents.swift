@@ -368,7 +368,7 @@ struct PlaceSearchPanel: View {
     }
 }
 
-private struct PlaceSuggestionRow: View {
+struct PlaceSuggestionRow: View {
     let suggestion: LocationSearchSuggestion
     let action: () -> Void
 

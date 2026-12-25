@@ -1,7 +1,7 @@
-Detour estimates on your selected route
+Route suggestions and contact addresses
 
-This build compares the drive with and without a charging stop between nearby points on the route you chose.
-
-- Try Boston to Pennington with a 5-minute detour limit. Choose an alternate route and check that the displayed arrival times and detours make sense.
-- Turn on Show other chargers and open a gray pin near the route. If your drive passes Hamden, CT, check the Tesla Supercharger at 2100 Dixwell Avenue that previously showed a 35-minute detour.
-- Change the stop window and search the same drive again. Confirm the selected route stays on the map.
+- Tap Route and replace My location. Type at least two letters in either field and check that matching contacts and places appear.
+- Choose a contact with multiple addresses. Check the street address under the name, then swap the contact to the starting point.
+- Choose Pennington, NJ as the destination. Confirm the contact’s address stays visible and the route starts there.
+- Pick a route and open driving directions for a charger. Check that Apple Maps starts at the chosen contact address.
+- Start a new drive and confirm it defaults to My location.
