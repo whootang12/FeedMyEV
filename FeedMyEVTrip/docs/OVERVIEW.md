@@ -27,7 +27,7 @@ Every search is food-first: a charger only shows up if there is food you'd want 
 
 There are two ways to search:
 
-- **Along a route** — each new drive starts at My location. Enter another starting place or swap the start and destination for a return trip. You pick a stop window (for example 1.5–3 hours or 80–150 miles into the drive) and the longest detour you'll accept. **Show routes** previews each Apple Maps route with its estimated stop window in orange. Pick a route, then tap **Search for food and chargers**.
+- **Along a route** — each new drive starts at My location. Both fields suggest contacts and places as you type. Swapping keeps the selected addresses. Directions to a route charger use the custom start when set. You pick a stop window (for example 1.5–3 hours or 80–150 miles into the drive) and the longest detour you'll accept. **Show routes** previews each Apple Maps route with its estimated stop window in orange. Pick a route, then tap **Search for food and chargers**.
 - **Near a place** — a destination you picked, your current location, or "Search here" on the map.
 
 Both follow the same steps:

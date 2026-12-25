@@ -1,7 +1,7 @@
-Change your starting point and reverse a drive
+Route suggestions and contact addresses
 
-- Choose a destination and tap Route. Check that the start defaults to My location.
-- Enter a different starting address. Tap Show routes and check that the previews start there.
-- Go back and tap the swap arrows. Check that the drive reverses. Swap again to restore the original direction.
-- Clear the custom start to restore My location, then swap. Check that the return trip ends at your current location.
-- Start a new drive and confirm it defaults to My location again.
+- Tap Route and replace My location. Type at least two letters in either field and check that matching contacts and places appear.
+- Choose a contact with multiple addresses. Check the street address under the name, then swap the contact to the starting point.
+- Choose Pennington, NJ as the destination. Confirm the contact’s address stays visible and the route starts there.
+- Pick a route and open driving directions for a charger. Check that Apple Maps starts at the chosen contact address.
+- Start a new drive and confirm it defaults to My location.

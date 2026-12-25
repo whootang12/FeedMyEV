@@ -350,6 +350,9 @@ struct SearchView: View {
             } else if isEditingSearch && searchMode == .route {
                 FindMyStopView(
                     locationService: locationService,
+                    personalPlaces: personalPlaces,
+                    searchService: searchService,
+                    region: visibleRegion,
                     origin: $routeStart,
                     destination: $routeDestination,
                     onResults: showRouteResults
@@ -651,7 +654,7 @@ struct SearchView: View {
 
     private func startRouteToSelectedDestination() {
         routeStart = .current
-        routeDestination = RouteEndpoint(query: destination, place: selectedDestinationPlace)
+        routeDestination = RouteEndpoint(query: destination, place: selectedDestinationPlace, subtitle: selectedDestinationSubtitle)
         showsNearbyResults = false
         searchMode = .route
         hasSearched = true
@@ -1300,9 +1303,12 @@ struct SearchView: View {
 
     private func openSelectedChargerDirections() {
         guard let selectedCharger else { return }
-        selectedCharger.mapItem.openInMaps(launchOptions: [
-            MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
-        ])
+        let options = [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]
+        if let routeResults, !routeStart.isCurrent {
+            MKMapItem.openMaps(with: [routeResults.context.origin, selectedCharger.mapItem], launchOptions: options)
+        } else {
+            selectedCharger.mapItem.openInMaps(launchOptions: options)
+        }
     }
 
     private func isSaved(_ charger: ChargerResult) -> Bool {

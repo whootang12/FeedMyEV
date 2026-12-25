@@ -24,7 +24,7 @@ If the direct driving time or distance to the destination is not greater than th
 
 ### R3. Starting place
 
-Each new drive starts at My location. Type a different start or clear it to restore My location. Swap exchanges both endpoints, including a selected place’s exact map item and My location. When My location is the destination, clearing the start requires a new starting place. Only drives using My location require a device location.
+Each new drive starts at My location. Type a different start or clear it to restore My location. Swap exchanges both endpoints, including a selected place’s exact map item and My location. When My location is the destination, clearing the start requires a new starting place. Only drives using My location require a device location. Both fields offer contact and place suggestions. Resolve contacts by postal address and show the selected address under the name. Apple Maps driving directions to a route charger use the resolved custom start. Nearby directions and drives starting at My location use the current position.
 
 Test a return trip to My location, two swaps with a selected place, editing a swapped place, two typed places without location access, and opening a new drive after overriding its start.
 

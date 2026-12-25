@@ -202,6 +202,7 @@ struct FoodTaste {
 struct RouteEndpoint {
     var query: String
     var place: SearchPlace?
+    var subtitle: String?
     var isCurrent = false
 
     static let current = RouteEndpoint(query: "", isCurrent: true)

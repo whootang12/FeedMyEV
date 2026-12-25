@@ -4,7 +4,7 @@ Status: Partial
 
 Code: `FeedMyEVTrip/Services/LocationSearchCompleter.swift`, `FeedMyEVTrip/Services/PersonalPlacesService.swift`, `FeedMyEVTrip/Features/Search/SearchView.swift`, origin field in `FeedMyEVTrip/Features/Search/FindMyStopView.swift`
 
-The destination field in the search drawer shows MapKit suggestions as the person types, and choosing one keeps the resolved place for the search. The route starting-place field has no suggestions yet. Any non-empty text requests suggestions, so R3 is not met.
+The destination field in the search drawer shows MapKit suggestions as the person types, and choosing one keeps the resolved place for the search. Both route fields show matching contacts and MapKit suggestions from two characters onward. The main search drawer still requests suggestions for any non-empty text.
 
 Place search also reads the phone's contacts and calendar, with permission. Contacts whose name matches the typed text and that have a postal address are listed above the MapKit suggestions. With an empty field, an **Upcoming** section lists calendar events in the next two weeks whose location is more than about 100 miles from the current location; the section is hidden when there are none. Recents are the destinations actually chosen in place search, most recent first, two rows per page; the section is hidden until there is one. Contacts and events are read each time place search opens. Whether each event is far away is remembered in the Caches folder (only the event’s location text, its last change date, the far/near answer, and where the person was), so an event is looked up again only when it changes or the person is more than about 50 miles from where it was decided.
 
@@ -57,4 +57,4 @@ Choosing a destination in place search records it at the front of Recents, remov
 | TC9 | R7 | Unit | The event's location was edited, or the person is now 200 miles away | Place search opens | It is looked up again |
 | TC10 | R8 | Unit | Recents are A, B | The person chooses B | Recents are B, A |
 
-TC2–TC10 apply to the destination field now. Do not add TC1, or the starting-place cases, as passing tests until that behavior exists.
+Apply TC1–TC5 to both route fields. Test a contact with two addresses. Choose the second, swap, edit the other field and verify the chosen address remains visible and supplies the start coordinate for routes and Apple Maps driving directions to a charger.
