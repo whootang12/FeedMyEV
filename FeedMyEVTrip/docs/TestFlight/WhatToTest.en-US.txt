@@ -1,17 +1,7 @@
-Sparse route results
-- Route searches show initial results, then automatically check up to two more batches toward six distinct restaurant stops. Six is a target, not a guarantee; food, walking, charging, and detour preferences stay unchanged.
-- Results show checked and pending charger counts, plus separate exclusions for food, stop window, and detour.
-- Incomplete or throttled requests pause automatic checking while keeping completed results. Check more chargers remains available.
+Detour estimates on your selected route
 
-Please test
-- Search Boston to Pennington with your usual preferences. Initial results should stay usable while more checks run; new results should not reset the map or selection.
-- Verify restaurant stops sharing the same lead restaurant count once. Saved chargers without food should not satisfy the six-stop target.
-- Confirm Show other chargers is off initially and reveals pending/excluded chargers when enabled.
-- After automatic checking finishes or pauses, try Check more chargers.
-- Open a gray charger while automatic checks run, then close results and start a different search. Old checks must not replace the new results.
-- If Apple Maps limits requests, confirm existing results remain visible and checking pauses. Retry manually later.
+This build compares the drive with and without a charging stop between nearby points on the route you chose.
 
-Validation so far
-- Debug simulator build and standalone coverage/continuation checks passed.
-- Boston-Pennington simulator testing retained four results during further checks and after an incomplete request, with manual continuation available.
-- Live throttling and cancellation of queued charger checks still need targeted iPhone testing.
+- Try Boston to Pennington with a 5-minute detour limit. Choose an alternate route and check that the displayed arrival times and detours make sense.
+- Turn on Show other chargers and open a gray pin near the route. If your drive passes Hamden, CT, check the Tesla Supercharger at 2100 Dixwell Avenue that previously showed a 35-minute detour.
+- Change the stop window and search the same drive again. Confirm the selected route stays on the map.
