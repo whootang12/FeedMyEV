@@ -226,9 +226,8 @@ struct SearchView: View {
                     }
                 }
             }
-            if showsOtherChargers, let others = routeResults?.otherChargers {
-                // Every other charger in the stop window, in gray. Opening one checks it.
-                ForEach(others) { other in
+            if showsOtherChargers {
+                ForEach(otherChargers) { other in
                     Annotation(other.charger.name, coordinate: other.charger.coordinate) {
                         Button { previewResult(other.charger) } label: {
                             RouteChargerPin(other: other, isSelected: selectedCharger?.id == other.id)
@@ -262,7 +261,7 @@ struct SearchView: View {
         }
         .overlay(alignment: .bottomTrailing) {
             VStack(alignment: .trailing, spacing: 10) {
-                if let results = routeResults, !results.otherChargers.isEmpty, selectedCharger == nil {
+                if !otherChargers.isEmpty, selectedCharger == nil {
                     Toggle(isOn: $showsOtherChargers) {
                         Label("Show other chargers", systemImage: "bolt.fill")
                             .font(.subheadline.weight(.semibold))
@@ -896,8 +895,12 @@ struct SearchView: View {
         }
     }
 
+    private var otherChargers: [RouteCharger] {
+        routeResults?.otherChargers ?? nearbyResults?.otherChargers ?? []
+    }
+
     private func routeCharger(for charger: ChargerResult) -> RouteCharger? {
-        routeResults?.otherChargers.first { $0.id == charger.id }
+        otherChargers.first { $0.id == charger.id }
     }
 
     /// Why a route charger isn't a result, or what's being checked.
@@ -1092,6 +1095,7 @@ struct SearchView: View {
                 taste: currentTaste
             )
             try Task.checkCancellation()
+            showsOtherChargers = false
             nearbyResults = results
             chargers = results.stops.map(\.charger)
             seenChargerIDs = []
@@ -1135,6 +1139,10 @@ struct SearchView: View {
             checkRouteCharger(selectedID, food: nil)
             return
         }
+        if nearbyResults != nil, let other = routeCharger(for: charger), !other.needsCheck {
+            isLoadingFood = false
+            return
+        }
         foodSearchTask = Task {
             let taste = currentTaste
 
@@ -1152,10 +1160,15 @@ struct SearchView: View {
                     near: charger.mapItem.location,
                     from: places.map(\.mapItem),
                     taste: taste
-                ).map(\.mapItem)
+                )
 
-                guard selectedCharger?.id == selectedID else { return }
-                nearbyFood = localResults
+                guard !Task.isCancelled, selectedCharger?.id == selectedID else { return }
+                nearbyFood = localResults.map(\.mapItem)
+                if nearbyResults != nil, routeCharger(for: charger) != nil {
+                    nearbyResults?.applyFood(localResults, to: selectedID)
+                    chargers = currentStops.map(\.charger)
+                    if !localResults.isEmpty { message = nil }
+                }
                 if isShowingStopArea { showStopDetails() }
                 checkRouteCharger(selectedID, food: places.map(\.mapItem))
             } catch is CancellationError {
