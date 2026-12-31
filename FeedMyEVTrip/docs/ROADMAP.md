@@ -20,7 +20,6 @@ The first priority is restoring App Store Connect uploads, followed by food-type
 - Tags on saved chargers
 - Unit tests from the test cases in the requirement docs
 - Road-trip validation on familiar routes: charger coverage, detour accuracy, walking access, throttling and cancellation
-- Type-ahead suggestions for the route starting place
 - The restaurant catalog below
 - Uploads with an App Store Connect API key, so TestFlight builds don't depend on Xcode's sign-in
 - A sort control for the results list: recommended (today's order, by best food match), closest (distance or detour), most restaurants, and possibly others. Pins keep their counts whatever the sort.

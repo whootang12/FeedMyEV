@@ -147,6 +147,12 @@ final class MapSearchService: ObservableObject {
         if let mapItem = suggestion.mapItem {
             return SearchPlace(mapItem: mapItem, identifier: mapItem.identifier?.rawValue)
         }
+        if suggestion.kind == .contact {
+            guard let request = MKGeocodingRequest(addressString: suggestion.query) else { return nil }
+            return try await request.mapItems.first.map {
+                SearchPlace(mapItem: $0, identifier: $0.identifier?.rawValue)
+            }
+        }
         guard let completion = suggestion.completion else {
             return try await resolveDestination(suggestion.query)
         }

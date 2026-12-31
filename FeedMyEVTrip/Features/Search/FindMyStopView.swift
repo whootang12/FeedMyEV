@@ -29,11 +29,20 @@ struct FindMyStopView: View {
     @StateObject private var service = RouteStopService()
     /// Shared with the search screen so the route form starts with its location.
     @ObservedObject var locationService: LocationService
-    @AppStorage("route.origin") private var origin = ""
-    @Binding var destination: String
-    /// The place chosen from suggestions, with the name that was put in the
-    /// destination field. Used until the person edits that field.
-    var resolvedDestination: (name: String, place: SearchPlace)? = nil
+    @ObservedObject var personalPlaces: PersonalPlacesService
+    let searchService: MapSearchService
+    let region: MKCoordinateRegion?
+    private enum Field { case start, end }
+    @FocusState private var focusedField: Field?
+    @StateObject private var completer = LocationSearchCompleter()
+    @State private var selectionTask: Task<Void, Never>?
+    @Binding var origin: RouteEndpoint
+    @Binding var destination: RouteEndpoint
+    private var needsLocation: Bool { origin.isCurrent || destination.isCurrent }
+    private var hasEndpoints: Bool {
+        (origin.isCurrent || !origin.trimmedQuery.isEmpty) &&
+        (destination.isCurrent || !destination.trimmedQuery.isEmpty)
+    }
     @AppStorage(RouteWindowSettings.unitKey) private var unit = RouteWindowSettings.defaultUnit
     @AppStorage(RouteWindowSettings.lowerKey) private var lower = RouteWindowSettings.defaultLower
     @AppStorage(RouteWindowSettings.upperKey) private var upper = RouteWindowSettings.defaultUpper
@@ -75,7 +84,9 @@ struct FindMyStopView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8) {
-                if isSearching {
+                if selectionTask != nil {
+                    ProgressView("Finding place…")
+                } else if isSearching {
                     ProgressView(service.progress)
                     Button("Cancel search") { cancel(); isSearching = false }
                 } else {
@@ -84,8 +95,7 @@ struct FindMyStopView: View {
                             .font(.headline).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                              (origin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && locationService.location == nil))
+                    .disabled(!hasEndpoints || (needsLocation && locationService.location == nil))
                 }
             }
             .padding().background(.regularMaterial)
@@ -99,7 +109,12 @@ struct FindMyStopView: View {
                 search(choice)
             }
         }
-        .onDisappear(perform: cancel)
+        .onChange(of: focusedField) { _, _ in updateSuggestions() }
+        .onChange(of: selectedTab) { _, _ in focusedField = nil }
+        .onDisappear {
+            selectionTask?.cancel()
+            cancel()
+        }
     }
 
     private var routeTabs: some View {
@@ -126,20 +141,43 @@ struct FindMyStopView: View {
 
     private var drivingContent: some View {
         VStack(spacing: 14) {
-            routeField(
-                text: $origin,
-                prompt: "My location",
-                color: origin.isEmpty ? .blue : .green,
-                accessibilityLabel: "Route start"
-            )
-            routeField(
-                text: $destination,
-                prompt: "Destination",
-                color: .red,
-                accessibilityLabel: "Route destination"
-            )
+            HStack(spacing: 8) {
+                VStack(spacing: 8) {
+                    routeField($origin, isStart: true)
+                    routeField($destination, isStart: false)
+                }
+                Button {
+                    focusedField = nil
+                    let previousStart = origin
+                    origin = destination
+                    destination = previousStart
+                    errorMessage = nil
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background(.blue.opacity(0.1), in: Circle())
+                }
+                .accessibilityLabel("Swap start and destination")
+                .disabled(isSearching || !hasEndpoints)
+            }
 
-            if let error = locationService.errorMessage {
+            .disabled(selectionTask != nil)
+            if let focusedField, !isSearching {
+                let endpoint = focusedField == .start ? origin : destination
+                if endpoint.place == nil && endpoint.trimmedQuery.count >= 2 {
+                    VStack(spacing: 0) {
+                        ForEach(personalPlaces.contactSuggestions(matching: endpoint.query) + completer.suggestions) { suggestion in
+                            PlaceSuggestionRow(suggestion: suggestion) {
+                                select(suggestion, for: focusedField)
+                            }
+                            Divider()
+                        }
+                    }
+                }
+            }
+
+            if needsLocation, let error = locationService.errorMessage {
                 Text(error).font(.caption).foregroundStyle(.red)
             }
 
@@ -174,19 +212,67 @@ struct FindMyStopView: View {
         .background(.background.opacity(0.82), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func routeField(
-        text: Binding<String>,
-        prompt: LocalizedStringKey,
-        color: Color,
-        accessibilityLabel: LocalizedStringKey
-    ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "circle.fill")
-                .foregroundStyle(color)
-                .accessibilityLabel(accessibilityLabel)
-            TextField(prompt, text: text)
-                .textInputAutocapitalization(.words)
-                .font(.body.weight(.semibold))
+    private func updateSuggestions() {
+        completer.clear()
+        guard let focusedField else { return }
+        let endpoint = focusedField == .start ? origin : destination
+        guard endpoint.place == nil, endpoint.trimmedQuery.count >= 2 else { return }
+        completer.update(query: endpoint.query, region: region)
+    }
+
+    private func select(_ suggestion: LocationSearchSuggestion, for field: Field) {
+        focusedField = nil
+        errorMessage = nil
+        selectionTask?.cancel()
+        selectionTask = Task {
+            defer { if !Task.isCancelled { selectionTask = nil } }
+            do {
+                guard let place = try await searchService.resolve(suggestion) else {
+                    errorMessage = "Couldn’t find that address. Try another place."
+                    return
+                }
+                try Task.checkCancellation()
+                let endpoint = RouteEndpoint(query: suggestion.title, place: place, subtitle: suggestion.subtitle)
+                if field == .start { origin = endpoint } else { destination = endpoint }
+            } catch {
+                if !Task.isCancelled { errorMessage = "Couldn’t find that place. Try again." }
+            }
+        }
+    }
+
+    private func routeField(_ endpoint: Binding<RouteEndpoint>, isStart: Bool) -> some View {
+        let value = endpoint.wrappedValue
+        let defaultValue: RouteEndpoint = isStart && !destination.isCurrent ? .current : RouteEndpoint(query: "")
+        let text = Binding(
+            get: { endpoint.wrappedValue.query },
+            set: { query in
+                guard query != endpoint.wrappedValue.query else { return }
+                endpoint.wrappedValue = query.isEmpty ? defaultValue : RouteEndpoint(query: query)
+                errorMessage = nil
+                updateSuggestions()
+            }
+        )
+        return HStack(spacing: 10) {
+            Image(systemName: value.isCurrent ? "location.fill" : "circle.fill")
+                .foregroundStyle(value.isCurrent ? Color.blue : (isStart ? .green : .red))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                TextField(value.isCurrent ? "My location" : (isStart ? "Starting place" : "Destination"), text: text)
+                    .focused($focusedField, equals: isStart ? .start : .end)
+                    .textInputAutocapitalization(.words)
+                    .font(.body.weight(.semibold))
+                    .accessibilityLabel(isStart ? "Route start" : "Route destination")
+                    .accessibilityValue(value.isCurrent ? "My location" : value.query)
+                if let subtitle = value.subtitle, !subtitle.isEmpty {
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            if !value.query.isEmpty {
+                Button { text.wrappedValue = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(defaultValue.isCurrent ? "Use my location" : "Clear place")
+            }
         }
         .padding(14)
         .background(.background.opacity(0.86), in: RoundedRectangle(cornerRadius: 14))
@@ -201,10 +287,9 @@ struct FindMyStopView: View {
     }
 
     private func search(_ choice: RouteSearchContext? = nil) {
+        focusedField = nil
         isSearching = true
         errorMessage = nil
-        let destinationQuery = destination.trimmingCharacters(in: .whitespacesAndNewlines)
-        let destinationPlace = resolvedDestination?.name == destinationQuery ? resolvedDestination?.place : nil
         let taste = FoodTaste.current(savedChains: savedChains, savedPlaces: savedRestaurants)
         searchTask = Task {
             do {
@@ -214,10 +299,9 @@ struct FindMyStopView: View {
                     onResults(result)
                 } else {
                     let routes = try await service.routeOptions(
-                        originQuery: origin.trimmingCharacters(in: .whitespacesAndNewlines),
+                        origin: origin,
                         location: locationService.location,
-                        destinationQuery: destinationQuery,
-                        destinationPlace: destinationPlace,
+                        destination: destination,
                         window: StopWindow(unit: unit, lower: lower, upper: upper),
                         maximumDetour: maximumDetour,
                         taste: taste

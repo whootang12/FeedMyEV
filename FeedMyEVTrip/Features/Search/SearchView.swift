@@ -30,7 +30,8 @@ struct SearchView: View {
     @State private var selectedDestinationPlace: SearchPlace?
     @State private var selectedDestinationSubtitle: String?
     @State private var destinationSelectionTask: Task<Void, Never>?
-    @State private var routeDestination = ""
+    @State private var routeStart = RouteEndpoint.current
+    @State private var routeDestination = RouteEndpoint.current
     @State private var resultAreaName = "your location"
     @State private var isEditingSearch = true
     @State private var searchMode = SearchMode.nearby
@@ -349,10 +350,11 @@ struct SearchView: View {
             } else if isEditingSearch && searchMode == .route {
                 FindMyStopView(
                     locationService: locationService,
+                    personalPlaces: personalPlaces,
+                    searchService: searchService,
+                    region: visibleRegion,
+                    origin: $routeStart,
                     destination: $routeDestination,
-                    resolvedDestination: selectedDestinationPlace.map {
-                        (name: destination.trimmingCharacters(in: .whitespacesAndNewlines), place: $0)
-                    },
                     onResults: showRouteResults
                 )
             } else if selectedCharger != nil || showsNearbyResults
@@ -651,7 +653,8 @@ struct SearchView: View {
     }
 
     private func startRouteToSelectedDestination() {
-        routeDestination = destination
+        routeStart = .current
+        routeDestination = RouteEndpoint(query: destination, place: selectedDestinationPlace, subtitle: selectedDestinationSubtitle)
         showsNearbyResults = false
         searchMode = .route
         hasSearched = true
@@ -1300,9 +1303,12 @@ struct SearchView: View {
 
     private func openSelectedChargerDirections() {
         guard let selectedCharger else { return }
-        selectedCharger.mapItem.openInMaps(launchOptions: [
-            MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
-        ])
+        let options = [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]
+        if let routeResults, !routeStart.isCurrent {
+            MKMapItem.openMaps(with: [routeResults.context.origin, selectedCharger.mapItem], launchOptions: options)
+        } else {
+            selectedCharger.mapItem.openInMaps(launchOptions: options)
+        }
     }
 
     private func isSaved(_ charger: ChargerResult) -> Bool {
