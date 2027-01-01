@@ -26,7 +26,11 @@ When the region contains no catalog chargers, the message is “No chargers foun
 
 ### R5. Food first
 
-Only chargers with food the person would want inside the walking limit are shown, using the [food types](../food/food-types.md) that are on. Saved chargers in the region are shown even without food. When nothing qualifies, the message names the walking limit and the place, and suggests a longer walk, different food preferences, or another area.
+By default, only chargers with food the person would want inside the walking limit are shown, using the [food types](../food/food-types.md) that are on. Saved chargers in the region are shown even without food. When nothing qualifies, the message names the walking limit and the place, and suggests a longer walk, different food preferences, or another area.
+
+### R10. Show other chargers
+
+Offer the toggle above the location button when compatible non-result chargers exist and no charger is selected. Each search starts with it off. Turning it on adds gray pins without changing the list or relaxing charger preferences. Tap a gray bolt for details or a question mark to check food. A match becomes a ranked result.
 
 ### R8. Food lookups
 
@@ -60,6 +64,9 @@ Cancelling an in-progress nearby search leaves the previous results in place and
 | TC12 | R9 | Unit | Two stops have only preferred-type food, 3 km and 1 km from the center | Stops are ranked | The 1 km stop is first |
 | TC8 | R6 | Integration | Nearby results are already showing | The map moves and Search this area is used | The list matches the new region and the old list is replaced |
 | TC9 | R7 | Integration | A nearby search is running | The search is cancelled | No error is shown for the cancellation |
+| TC13 | R10 | Integration | No food results, one compatible charger and one excluded charger | Toggle on and open the gray bolt | Only the compatible charger appears and its details open |
+| TC14 | R10 | Integration | An unchecked charger has matching food | Open its gray pin, close details and toggle off | It stays as a result without a duplicate pin |
+| TC15 | R10 | Integration | Other chargers are visible | Search a new area | Gray pins start hidden and the toggle appears only if needed |
 
 ## Later unit-test notes
 

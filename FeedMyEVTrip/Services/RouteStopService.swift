@@ -95,7 +95,7 @@ struct RouteStop: Identifiable {
 
     /// What breaks ties between stops with equally good food: detour on a
     /// route, distance from the search center nearby.
-    private var cost: Double {
+    fileprivate var cost: Double {
         switch placement {
         case let .route(_, _, detourMinutes): detourMinutes
         case let .nearby(meters): meters
@@ -248,7 +248,7 @@ struct RouteCharger: Identifiable {
 
     var id: UUID { charger.id }
     let charger: ChargerResult
-    /// Distance from the route.
+    /// Distance from the route or nearby search center.
     let offset: CLLocationDistance
     var status: Status
     var food: [StopFood] = []
@@ -431,14 +431,30 @@ struct RouteGeometry {
 
 /// Food-first results for an area the person searched, rather than a drive.
 struct NearbyStopResults {
-    let stops: [RouteStop]
+    var stops: [RouteStop]
+    var otherChargers: [RouteCharger]
     let notice: String?
 
+    mutating func applyFood(_ food: [StopFood], to id: UUID) {
+        guard let index = otherChargers.firstIndex(where: { $0.id == id }) else { return }
+        if food.isEmpty {
+            otherChargers[index].status = .noFood
+        } else {
+            let other = otherChargers.remove(at: index)
+            let stop = RouteStop(charger: other.charger, placement: .nearby(meters: other.offset), food: food)
+            stops = RouteStop.ranked(stops + [stop])
+        }
+    }
+
     func keepingFood(where keep: (StopFood) -> Bool, keepsStop: (RouteStop) -> Bool) -> NearbyStopResults {
-        NearbyStopResults(
-            stops: stops.map { $0.keepingFood(where: keep) }.filter { !$0.food.isEmpty || keepsStop($0) },
-            notice: notice
-        )
+        var copy = self
+        copy.stops = stops.compactMap { stop in
+            let updated = stop.keepingFood(where: keep)
+            if !updated.food.isEmpty || keepsStop(updated) { return updated }
+            copy.otherChargers.append(RouteCharger(charger: stop.charger, offset: stop.cost, status: .noFood))
+            return nil
+        }
+        return copy
     }
 }
 
@@ -926,7 +942,8 @@ final class RouteStopService: ObservableObject {
         let stops = candidates
             .filter { !$0.food.isEmpty || $0.isSaved }
             .map { RouteStop(charger: $0.charger, placement: .nearby(meters: $0.offset), food: $0.food) }
-        return NearbyStopResults(stops: RouteStop.ranked(stops), notice: notices.joined(separator: " "))
+        let others = candidates.filter { $0.food.isEmpty && !$0.isSaved }.map(\.routeCharger)
+        return NearbyStopResults(stops: RouteStop.ranked(stops), otherChargers: others, notice: notices.joined(separator: " "))
     }
 
     // MARK: - Food checks shared by route and nearby searches

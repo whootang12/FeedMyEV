@@ -1,7 +1,6 @@
-Route suggestions and contact addresses
+Show other chargers in nearby searches
 
-- Tap Route and replace My location. Type at least two letters in either field and check that matching contacts and places appear.
-- Choose a contact with multiple addresses. Check the street address under the name, then swap the contact to the starting point.
-- Choose Pennington, NJ as the destination. Confirm the contact’s address stays visible and the route starts there.
-- Pick a route and open driving directions for a charger. Check that Apple Maps starts at the chosen contact address.
-- Start a new drive and confirm it defaults to My location.
+- Search an area with several fast chargers. Turn on Show other chargers above the location button to reveal gray pins. Your charging preferences still apply.
+- Tap a gray bolt to see a charger without matching food. Tap a question mark to check for places to eat.
+- If a check finds a match, close the details and turn the toggle off. The new result should stay on the map with its restaurant count.
+- Search a different area and confirm gray pins start hidden again.
