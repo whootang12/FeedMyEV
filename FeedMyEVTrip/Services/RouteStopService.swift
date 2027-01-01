@@ -154,6 +154,7 @@ struct FoodTaste {
     /// place is always kept. A hidden chain is always left out otherwise. A
     /// saved chain is kept even if its food type is turned off.
     func match(for item: MKMapItem) -> StopFood.Match? {
+        if HiddenLocations.shared.contains(item) { return nil }
         if savedPlaces.contains(where: { $0.matches(item) }) { return .savedPlace }
         if exclusions.isHidden(item.name) { return nil }
         if savedChainNames.contains(where: { SavedRestaurantChain.matches(chainName: $0, placeName: item.name) }) {

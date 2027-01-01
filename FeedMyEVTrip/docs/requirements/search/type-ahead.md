@@ -42,6 +42,10 @@ An event's far/near answer is reused without an Apple Maps lookup while the even
 
 Choosing a destination in place search records it at the front of Recents, removing an older copy, keeping at most 16. Choosing a recent looks its text up again. Recents is hidden when empty.
 
+### R9. Common destinations
+
+With an empty query, Home opens setup until an address is saved. Search a contact by name, select a place or enter an address and confirm it. iOS does not expose the identity of My Card to this app. The plus button adds named destinations. Store confirmed shortcuts locally and allow editing or removal. Use the saved coordinates directly. Recents retain the visited address without a shortcut label that could become stale.
+
 ## Test cases
 
 | ID | Covers | Type | Given | When | Then |
@@ -56,5 +60,7 @@ Choosing a destination in place search records it at the front of Recents, remov
 | TC8 | R7 | Unit | An event's answer was decided 10 miles from here and the event hasn't changed | Place search opens | No lookup is made for it |
 | TC9 | R7 | Unit | The event's location was edited, or the person is now 200 miles away | Place search opens | It is looked up again |
 | TC10 | R8 | Unit | Recents are A, B | The person chooses B | Recents are B, A |
+
+Test Home with and without Contacts permission, picking one of two addresses, cancelling an edit, relaunching, changing Home, adding Work, and removing both. Verify that old Home addresses cannot be selected under the Home label from Recents.
 
 Apply TC1–TC5 to both route fields. Test a contact with two addresses. Choose the second, swap, edit the other field and verify the chosen address remains visible and supplies the start coordinate for routes and Apple Maps driving directions to a charger.

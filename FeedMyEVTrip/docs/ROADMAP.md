@@ -41,6 +41,8 @@ Next coverage improvements to evaluate: distribute candidates across the stop wi
 
 ## Results-only route map (done)
 
+Implemented 2027-01-01: editable Home and common destinations, plus location-specific hiding and restoration for restaurants and chargers.
+
 Implemented 2027-01-01: nearby and route feeds show one row per restaurant. **More results** appends matches below existing rows.
 
 Implemented 2026-12-31: nearby searches also offer [Show other chargers](requirements/search/nearby-search.md).

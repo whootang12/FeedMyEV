@@ -15,6 +15,7 @@ struct SearchView: View {
     @Query private var savedStops: [SavedStop]
     @Query(sort: \SavedRestaurantChain.savedAt, order: .reverse) private var savedChains: [SavedRestaurantChain]
     @Query private var savedRestaurants: [SavedRestaurantLocation]
+    @ObservedObject private var hiddenLocations = HiddenLocations.shared
     @StateObject private var locationService = LocationService()
     @StateObject private var searchService = MapSearchService()
     @StateObject private var stopService = RouteStopService()
@@ -158,6 +159,12 @@ struct SearchView: View {
         }
         .onChange(of: isLoadingFood) { _, isLoading in
             if !isLoading { persistChargerNote(chargerNoteDraft) }
+        }
+        .onChange(of: hiddenLocations.entries.map(\.id)) { old, new in
+            guard new.count > old.count else { return }
+            refreshFeed()
+            moreFeedback = "Location hidden. Restore it in Preferences → Hidden Locations."
+            if feed.isEmpty { message = nil }
         }
         .onChange(of: hiddenChains) { _, _ in removeHiddenFood() }
         .sheet(item: $selectedFoodDetails, onDismiss: foodDetailsDismissed) { selection in
@@ -340,6 +347,7 @@ struct SearchView: View {
 
             if isPlaceSearchPresented {
                 PlaceSearchPanel(
+                    personalPlaces: personalPlaces,
                     query: $destination,
                     suggestions: locationCompleter.suggestions,
                     contactSuggestions: personalPlaces.contactSuggestions(matching: destination),
@@ -780,7 +788,7 @@ struct SearchView: View {
         isShowingStopArea = false
         showsSearchHere = false
         suppressesNextCameraPrompt = true
-        message = emptyRouteMessage(results)
+        message = routeResults.flatMap(emptyRouteMessage)
         isResultsStopWindowExpanded = results.stops.isEmpty
         let rect = results.route.polyline.boundingMapRect
         cameraPosition = .rect(rect.insetBy(dx: -rect.width * 0.12, dy: -rect.height * 0.12))
@@ -888,6 +896,22 @@ struct SearchView: View {
     }
 
     private func refreshFeed(reset: Bool = false) {
+        // An in-flight batch can still contain a location hidden after it started.
+        if !hiddenLocations.entries.isEmpty {
+            func keep(_ food: StopFood) -> Bool { !hiddenLocations.contains(food.mapItem) }
+            func saved(_ stop: RouteStop) -> Bool { isSaved(stop.charger) }
+            if var results = routeResults {
+                results.stops.removeAll { hiddenLocations.contains($0.charger) }
+                results.otherChargers.removeAll { hiddenLocations.contains($0.charger) }
+                routeResults = results.keepingFood(where: keep, keepsStop: saved)
+            }
+            if var results = nearbyResults {
+                results.stops.removeAll { hiddenLocations.contains($0.charger) }
+                results.otherChargers.removeAll { hiddenLocations.contains($0.charger) }
+                results.pending.removeAll { hiddenLocations.contains($0.charger) }
+                nearbyResults = results.keepingFood(where: keep, keepsStop: saved)
+            }
+        }
         chargers = currentStops.map(\.charger)
         feed = RestaurantResult.feed(currentStops, keeping: reset ? [] : feed)
     }
@@ -935,7 +959,7 @@ struct SearchView: View {
     private func applyRouteUpdate(_ results: RouteStopResults) {
         routeResults = results
         refreshFeed()
-        message = emptyRouteMessage(results)
+        message = routeResults.flatMap(emptyRouteMessage)
         // A charger that just became a result shows its food from the result.
         if let selectedCharger, let stop = routeStop(for: selectedCharger), !stop.food.isEmpty {
             nearbyFood = stop.food.map(\.mapItem)
@@ -1148,7 +1172,7 @@ struct SearchView: View {
             nearbyResults = results
             refreshFeed(reset: true)
             seenChargerIDs = []
-            message = results.stops.isEmpty
+            message = feed.isEmpty
                 ? "No food you like is within a \(maximumWalkingMinutes)-minute walk of a charger near \(areaName). Try a longer walk, different food preferences, or another area."
                 : nil
         } catch is CancellationError {

@@ -71,6 +71,20 @@ struct RouteStopCard: View {
                     VStack(alignment: .leading, spacing: 7) { metrics }
                 }
                 Spacer(minLength: 0)
+                Menu {
+                    if let food = result.food {
+                        Button("Hide this restaurant", systemImage: "eye.slash") {
+                            HiddenLocations.shared.hide(food)
+                        }
+                    }
+                    Button("Hide this charger", systemImage: "bolt.slash") {
+                        HiddenLocations.shared.hide(stop.charger)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").font(.headline)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Options for \(result.food?.name ?? stop.charger.name)")
             }
 
             if let food = result.food {

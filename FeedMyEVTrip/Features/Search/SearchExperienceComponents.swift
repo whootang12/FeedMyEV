@@ -314,6 +314,7 @@ private struct PreferenceRowLabel: View {
 }
 
 struct PlaceSearchPanel: View {
+    @ObservedObject var personalPlaces: PersonalPlacesService
     @Binding var query: String
     let suggestions: [LocationSearchSuggestion]
     /// Contacts with an address whose name matches the query, listed first.
@@ -348,7 +349,7 @@ struct PlaceSearchPanel: View {
                 .padding(.bottom, 12)
 
                 if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    PlaceSearchDiscoveryContent(upcoming: upcoming, recents: recents, onSelect: onSelect)
+                    PlaceSearchDiscoveryContent(personalPlaces: personalPlaces, upcoming: upcoming, recents: recents, onSelect: onSelect)
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(contactSuggestions + suggestions) { suggestion in
@@ -400,6 +401,7 @@ struct PlaceSuggestionRow: View {
 }
 
 private struct PlaceSearchDiscoveryContent: View {
+    @ObservedObject var personalPlaces: PersonalPlacesService
     let upcoming: [LocationSearchSuggestion]
     let recents: [LocationSearchSuggestion]
     let onSelect: (LocationSearchSuggestion) -> Void
@@ -407,23 +409,7 @@ private struct PlaceSearchDiscoveryContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-                HStack(spacing: 12) {
-                    Button {
-                        onSelect(LocationSearchSuggestion(title: "Home", subtitle: "Saved location"))
-                    } label: {
-                        Label("Home", systemImage: "house.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button {} label: {
-                        Label("Add", systemImage: "plus")
-                            .font(.headline)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel("Add a common location")
-                }
+                CommonDestinations(personalPlaces: personalPlaces, onSelect: onSelect)
 
                 if !upcoming.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {

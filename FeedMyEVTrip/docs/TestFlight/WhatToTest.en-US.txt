@@ -1,7 +1,7 @@
-Vertical restaurant results and More results
+Home, frequent destinations and hidden locations
 
-- Try both a nearby search and a drive. Scroll vertically through individual restaurants and check the walk and charger shown for each.
-- Find a restaurant near multiple chargers. Confirm it appears once and shows how many other chargers are within walking distance.
-- Open a restaurant and close its details. Check that you return to the same spot in the feed.
-- When chargers remain unchecked, note the last restaurant and tap More results. New matches should appear below it without moving earlier rows.
-- Confirm More results disappears when all checks finish.
+- Tap Home in place search. Choose a contact’s address or search for a place, save it, then tap Home to verify the destination.
+- Use + to add Work. Relaunch the app and try editing or removing a shortcut from its three-dot menu.
+- In nearby and route results, use the three-dot menu to hide one restaurant. Check that other branches remain and More results doesn’t bring it back.
+- Hide a charger and turn on Show other chargers. Confirm its pin stays hidden.
+- In Preferences → Hidden Locations, tap Show and repeat the search to confirm the location can appear again.

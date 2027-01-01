@@ -40,6 +40,10 @@ List every distinct restaurant once, including secondary matches. Count addition
 
 Each pin and result badge shows its charger's restaurant count, capped at 9+. The pin's color shows the match: yellow for a saved place or chain, orange for other food, purple for a saved charger without food, green otherwise. The selected charger's pin is larger. Opening a charger, from its pin or its card, marks its pin as seen, drawn in a paler version of the same color. Seen marks last until the next search.
 
+### R9. Hide one location
+
+Each result menu can hide the displayed charger and, when present, its restaurant. Apply the exclusion to the feed, pins, ongoing batches and future searches on this device. Match restaurants by place ID or the same name within 50 m when an ID is missing. Match chargers by AFDC station ID or proximity when unavailable. Do not remove favorites or hide an entire chain. Preferences → Hidden Locations restores a location for the next search.
+
 ## Test cases
 
 | ID | Covers | Type | Given | When | Then |
@@ -55,5 +59,8 @@ Each pin and result badge shows its charger's restaurant count, capped at 9+. Th
 | TC9 | R7 | Unit | Two stops lead with “Subway” 2 km apart, neither with a place ID | The list is built | Both are listed |
 | TC10 | R8 | Unit | Chargers A and B share one of three restaurants each | Results are built | Five rows appear and both pins read 3 |
 | TC11 | R8 | Integration | Result 2's pin is tapped, then a new search runs | The map is shown after each | Pin 2 is pale after the tap, and no pin is pale after the new search |
+| TC12 | R9 | Integration | Two branches of a chain and two chargers near one branch | Hide that restaurant during a search | It disappears at both chargers and stays hidden after More results. The other branch remains |
+| TC13 | R9 | Integration | A restaurant has two chargers | Hide its primary charger | The alternate charger remains available and the hidden pin stays off even with Show other chargers |
+| TC14 | R9 | Integration | A saved charger is hidden | Relaunch, restore it in Preferences and search again | It remains saved and can appear again |
 
 Do not add these as passing tests until a unit-test target exists.

@@ -7,9 +7,11 @@ struct LocationSearchSuggestion: Identifiable, Equatable {
         case contact
         case event
         case recent
+        case shortcut
 
         var systemImage: String {
             switch self {
+            case .shortcut: "mappin.circle.fill"
             case .recent: "clock.arrow.circlepath"
             case .place: "mappin.and.ellipse"
             case .contact: "person.crop.circle.fill"
