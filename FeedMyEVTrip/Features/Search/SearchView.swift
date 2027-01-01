@@ -89,8 +89,10 @@ struct SearchView: View {
     @State private var selectedFoodDetails: SelectedFood?
     /// Restaurant details opened from the results list close back to the list.
     @State private var detailsReturnToResults = false
-    /// The place to eat shown in the selected charger's carousel.
-    @State private var foodCarouselIndex = 0
+    @State private var feed: [RestaurantResult] = []
+    @State private var highlightedFoodID: String?
+    @State private var moreFeedback: String?
+    @State private var nearbyCheckTask: Task<Void, Never>?
     @State private var chargerNoteDraft = ""
     @State private var isSyncingChargerNote = false
     @State private var areaSearchTask: Task<Void, Never>?
@@ -366,35 +368,42 @@ struct SearchView: View {
                         .accessibilityHidden(selectedCharger != nil)
 
                     if selectedCharger != nil {
-                        ScrollView {
-                            if let selectedCharger, let stop = routeStop(for: selectedCharger) {
-                                Text(stop.summary).font(.caption).padding(.horizontal)
-                            } else if let selectedCharger, let other = routeCharger(for: selectedCharger) {
-                                Text(routeChargerStatus(other))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal)
-                            }
-                            let foods = carouselFood
-                            if !foods.isEmpty {
-                                FoodCarousel(foods: foods, index: $foodCarouselIndex) { food in
-                                    selectFoodDetails(food.mapItem)
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                if let selectedCharger, let stop = routeStop(for: selectedCharger) {
+                                    Text(stop.summary).font(.caption).padding(.horizontal)
+                                } else if let selectedCharger, let other = routeCharger(for: selectedCharger) {
+                                    Text(routeChargerStatus(other))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal)
                                 }
-                                .padding(.horizontal)
+                                let foods = selectedFoods
+                                ForEach(foods) { food in
+                                    RestaurantCard(food: food) { selectFoodDetails($0.mapItem) }
+                                        .padding(.horizontal)
+                                        .id(food.id)
+                                }
+                                StopResultPanel(
+                                    state: panelState,
+                                    note: $chargerNoteDraft,
+                                    showsFoodList: foods.isEmpty,
+                                    onSave: saveSelectedCharger,
+                                    onDirections: openSelectedChargerDirections,
+                                    onViewDetails: showStopDetails,
+                                    onSelectFood: selectFoodDetails
+                                )
+                                if let selectedCharger {
+                                    ChargerMapsLink(charger: selectedCharger)
+                                        .padding(.horizontal)
+                                }
                             }
-                            StopResultPanel(
-                                state: panelState,
-                                note: $chargerNoteDraft,
-                                showsFoodList: foods.isEmpty,
-                                onSave: saveSelectedCharger,
-                                onDirections: openSelectedChargerDirections,
-                                onViewDetails: showStopDetails,
-                                onSelectFood: selectFoodDetails
-                            )
-                            if let selectedCharger {
-                                ChargerMapsLink(charger: selectedCharger)
-                                    .padding(.horizontal)
+                            .onChange(of: highlightedFoodID) { _, id in
+                                if let id {
+                                    withAnimation(.snappy) { proxy.scrollTo(id, anchor: .top) }
+                                    highlightedFoodID = nil
+                                }
                             }
                         }
                     }
@@ -470,19 +479,22 @@ struct SearchView: View {
 
                     if isSearching { ProgressView(stopService.progress) }
                     if let message { Text(message).font(.subheadline).foregroundStyle(.secondary) }
-                    ForEach(RouteStop.onePerRestaurant(currentStops)) { stop in
-                        RouteStopCard(
-                            stop: stop,
-                            isSavedCharger: isSaved(stop.charger),
-                            maximumWalkingMinutes: maximumWalkingMinutes,
-                            onOpenFood: { food in openResult(stop.charger, food: food) },
-                            onOpenCharger: { previewResult(stop.charger) }
-                        )
+                    LazyVStack(spacing: 12) {
+                        ForEach(feed) { row in
+                            RouteStopCard(
+                                result: row,
+                                isSavedCharger: isSaved(row.stop.charger),
+                                maximumWalkingMinutes: maximumWalkingMinutes,
+                                onOpenFood: { food in openResult(row.stop.charger, food: food) },
+                                onOpenCharger: { previewResult(row.stop.charger) }
+                            )
+                        }
                     }
-                    checkMoreChargersButton
                     if let notice = routeResults?.notice ?? nearbyResults?.notice {
                         Text(notice).font(.caption).foregroundStyle(.secondary)
                     }
+                    if let moreFeedback { Text(moreFeedback).font(.subheadline).foregroundStyle(.secondary) }
+                    moreResultsButton
                 case .restaurants:
                     SearchPreferenceSections()
                     searchRouteAgainButton
@@ -512,27 +524,18 @@ struct SearchView: View {
         }
     }
 
-    /// Checks the next chargers a route search skipped.
     @ViewBuilder
-    private var checkMoreChargersButton: some View {
+    private var moreResultsButton: some View {
+        let count = routeResults?.uncheckedCount ?? nearbyResults?.pending.count ?? 0
         if isCheckingMoreChargers {
-            ProgressView(stopService.progress)
-                .frame(maxWidth: .infinity)
-        } else if let results = routeResults, results.uncheckedCount > 0, !isSearching {
-            let button = Button(action: checkMoreRouteChargers) {
-                VStack(spacing: 2) {
-                    Label("Check more chargers", systemImage: "magnifyingglass")
-                        .font(.headline)
-                    Text("\(results.uncheckedCount) in this window not checked yet")
-                        .font(.caption)
-                }
-                .frame(maxWidth: .infinity)
+            ProgressView(stopService.progress).frame(maxWidth: .infinity)
+        } else if count > 0 && !isSearching {
+            Button(action: loadMoreResults) {
+                Label("More results", systemImage: "plus.circle")
+                    .font(.headline).frame(maxWidth: .infinity)
             }
-            if results.stops.isEmpty {
-                button.buttonStyle(.borderedProminent)
-            } else {
-                button.buttonStyle(.bordered)
-            }
+            .buttonStyle(.bordered)
+            .accessibilityHint("Checks up to \(count) remaining chargers")
         }
     }
 
@@ -666,6 +669,7 @@ struct SearchView: View {
         routeResults = nil
         nearbyResults = nil
         chargers = []
+        feed = []
         selectedCharger = nil
         showsNearbyResults = false
         isEditingSearch = true
@@ -677,6 +681,7 @@ struct SearchView: View {
     private func closeResults() {
         cancelActiveSearches()
         chargers = []
+        feed = []
         selectedCharger = nil
         routeResults = nil
         nearbyResults = nil
@@ -698,6 +703,7 @@ struct SearchView: View {
     private func closeNearbyResults() {
         cancelActiveSearches()
         chargers = []
+        feed = []
         nearbyResults = nil
         selectedCharger = nil
         message = nil
@@ -765,7 +771,7 @@ struct SearchView: View {
         isEditingSearch = false
         hasSearched = true
         panelSize = .medium
-        chargers = results.stops.map(\.charger)
+        refreshFeed(reset: true)
         seenChargerIDs = []
         selectedCharger = nil
         nearbyFood = []
@@ -802,7 +808,7 @@ struct SearchView: View {
     private func emptyRouteMessage(_ results: RouteStopResults) -> String? {
         guard results.stops.isEmpty else { return nil }
         if results.uncheckedCount > 0 {
-            return "No food you like has turned up at the chargers checked so far. Check more chargers, turn on Show other chargers and open a gray pin to check it, or change the stop window above or your food or charging preferences in the tabs, and search again."
+            return "No food you like has turned up at the chargers checked so far. Tap More results, turn on Show other chargers and open a gray pin to check it, or change the stop window above or your food or charging preferences in the tabs, and search again."
         }
         return "No checked charger meets your food, stop window, and detour preferences. Change the stop window above, or your food or charging preferences in the tabs, and search again."
     }
@@ -837,12 +843,53 @@ struct SearchView: View {
         }
     }
 
-    /// Food and driving checks for the next chargers the route search skipped.
-    private func checkMoreRouteChargers() {
+    private func loadMoreResults() {
+        let previousCount = feed.count
+        moreFeedback = nil
         isCheckingMoreChargers = true
-        enqueueRouteCheck(onFinish: { isCheckingMoreChargers = false }) { results in
-            try await stopService.checkMore(results)
+        if routeResults != nil {
+            enqueueRouteCheck(onFinish: { isCheckingMoreChargers = false }) { results in
+                let updated = try await stopService.checkMore(results)
+                try Task.checkCancellation()
+                if updated.uncheckedCount == results.uncheckedCount && updated.coverage.foodPending == results.coverage.foodPending {
+                    moreFeedback = "Couldn’t finish checking. Try again later."
+                } else if updated.stops.count == results.stops.count {
+                    moreFeedback = "No new matches in this batch."
+                }
+                return updated
+            }
+        } else if let results = nearbyResults {
+            nearbyCheckTask = Task {
+                defer { if !Task.isCancelled { isCheckingMoreChargers = false } }
+                do {
+                    let completed = try await stopService.checkMore(results)
+                    try Task.checkCancellation()
+                    guard !completed.isEmpty else {
+                        moreFeedback = "Couldn’t finish checking. Try again later."
+                        return
+                    }
+                    guard var latest = nearbyResults else { return }
+                    let hidden = FoodExclusions.current()
+                    for candidate in latest.pending {
+                        guard let food = completed[candidate.id] else { continue }
+                        latest.applyFood(food.filter { $0.match == .savedPlace || !hidden.isHidden($0.name) }, to: candidate.id)
+                    }
+                    nearbyResults = latest
+                    refreshFeed()
+                    if !feed.isEmpty { message = nil }
+                    if feed.count == previousCount {
+                        moreFeedback = "No new matches in this batch."
+                    }
+                } catch {
+                    if !Task.isCancelled { moreFeedback = searchMessage(for: error) }
+                }
+            }
         }
+    }
+
+    private func refreshFeed(reset: Bool = false) {
+        chargers = currentStops.map(\.charger)
+        feed = RestaurantResult.feed(currentStops, keeping: reset ? [] : feed)
     }
 
     /// Checks a route charger the person opened, using `food` when it was
@@ -887,7 +934,7 @@ struct SearchView: View {
 
     private func applyRouteUpdate(_ results: RouteStopResults) {
         routeResults = results
-        chargers = results.stops.map(\.charger)
+        refreshFeed()
         message = emptyRouteMessage(results)
         // A charger that just became a result shows its food from the result.
         if let selectedCharger, let stop = routeStop(for: selectedCharger), !stop.food.isEmpty {
@@ -986,6 +1033,7 @@ struct SearchView: View {
         stopService.progress = "Finding chargers…"
         message = nil
         chargers = []
+        feed = []
         selectedCharger = nil
         nearbyFood = []
         isLoadingFood = false
@@ -1062,6 +1110,7 @@ struct SearchView: View {
         showsSearchHere = false
         selectedCharger = nil
         chargers = []
+        feed = []
         nearbyFood = []
         isShowingStopArea = false
         isSearching = true
@@ -1097,7 +1146,7 @@ struct SearchView: View {
             try Task.checkCancellation()
             showsOtherChargers = false
             nearbyResults = results
-            chargers = results.stops.map(\.charger)
+            refreshFeed(reset: true)
             seenChargerIDs = []
             message = results.stops.isEmpty
                 ? "No food you like is within a \(maximumWalkingMinutes)-minute walk of a charger near \(areaName). Try a longer walk, different food preferences, or another area."
@@ -1119,7 +1168,7 @@ struct SearchView: View {
         isEditingSearch = false
         panelSize = .medium
         selectedCharger = charger
-        foodCarouselIndex = 0
+        highlightedFoodID = nil
         detailsReturnToResults = false
         seenChargerIDs.insert(charger.id)
         replaceChargerNoteDraft(matchingSavedStop(for: charger)?.note ?? "")
@@ -1166,7 +1215,7 @@ struct SearchView: View {
                 nearbyFood = localResults.map(\.mapItem)
                 if nearbyResults != nil, routeCharger(for: charger) != nil {
                     nearbyResults?.applyFood(localResults, to: selectedID)
-                    chargers = currentStops.map(\.charger)
+                    refreshFeed()
                     if !localResults.isEmpty { message = nil }
                 }
                 if isShowingStopArea { showStopDetails() }
@@ -1211,7 +1260,7 @@ struct SearchView: View {
         routeResults = routeResults?.keepingFood(where: keep, keepsStop: keepsStop)
         nearbyResults = nearbyResults?.keepingFood(where: keep, keepsStop: keepsStop)
         if routeResults != nil || nearbyResults != nil {
-            chargers = currentStops.map(\.charger)
+            refreshFeed()
         }
         nearbyFood = nearbyFood.filter { taste.match(for: $0) != nil }
     }
@@ -1223,7 +1272,7 @@ struct SearchView: View {
         showStopDetails()
     }
 
-    /// Shows a restaurant from the stop area's map pins in the carousel.
+    /// Shows a restaurant from the stop area's map pins in the vertical list.
     private func previewFood(_ food: MKMapItem) {
         guard let selectedCharger else { return }
         let tapped = StopFood(
@@ -1231,13 +1280,13 @@ struct SearchView: View {
             walkingMeters: selectedCharger.mapItem.location.distance(from: food.location),
             match: .preferredType
         )
-        if let index = carouselFood.firstIndex(where: { $0.isSamePlace(as: tapped) }) {
-            withAnimation(.snappy) { foodCarouselIndex = index }
+        if let food = selectedFoods.first(where: { $0.isSamePlace(as: tapped) }) {
+            highlightedFoodID = food.id
         }
     }
 
-    /// The selected charger's places to eat, best first, for the carousel.
-    private var carouselFood: [StopFood] {
+    /// The selected charger's places to eat, best first.
+    private var selectedFoods: [StopFood] {
         guard let selectedCharger else { return [] }
         let location = selectedCharger.mapItem.location
         let taste = currentTaste
@@ -1257,9 +1306,6 @@ struct SearchView: View {
     private func openResult(_ charger: ChargerResult, food: StopFood? = nil) {
         select(charger)
         if let food = food ?? routeStop(for: charger)?.bestFood {
-            if let index = carouselFood.firstIndex(where: { $0.isSamePlace(as: food) }) {
-                foodCarouselIndex = index
-            }
             selectFoodDetails(food.mapItem)
             detailsReturnToResults = true
         }
@@ -1374,6 +1420,9 @@ struct SearchView: View {
     }
 
     private func cancelActiveSearches() {
+        nearbyCheckTask?.cancel()
+        nearbyCheckTask = nil
+        moreFeedback = nil
         routeCheckTask?.cancel()
         routeCheckTask = nil
         isCheckingMoreChargers = false

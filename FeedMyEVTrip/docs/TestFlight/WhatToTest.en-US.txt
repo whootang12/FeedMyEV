@@ -1,6 +1,7 @@
-Show other chargers in nearby searches
+Vertical restaurant results and More results
 
-- Search an area with several fast chargers. Turn on Show other chargers above the location button to reveal gray pins. Your charging preferences still apply.
-- Tap a gray bolt to see a charger without matching food. Tap a question mark to check for places to eat.
-- If a check finds a match, close the details and turn the toggle off. The new result should stay on the map with its restaurant count.
-- Search a different area and confirm gray pins start hidden again.
+- Try both a nearby search and a drive. Scroll vertically through individual restaurants and check the walk and charger shown for each.
+- Find a restaurant near multiple chargers. Confirm it appears once and shows how many other chargers are within walking distance.
+- Open a restaurant and close its details. Check that you return to the same spot in the feed.
+- When chargers remain unchecked, note the last restaurant and tap More results. New matches should appear below it without moving earlier rows.
+- Confirm More results disappears when all checks finish.

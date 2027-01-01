@@ -26,7 +26,7 @@ Each stop's food is ordered saved places, then saved chains, then other food in 
 
 ### R5. Restaurant-first results
 
-A result shows its number and arrival and detour (or distance), then every place to eat at the stop as swipeable cards, best match first, then the charger. Each restaurant card shows the name, match (saved place or saved chain) and walk, and food types; the next card peeks in from the edge, and a “1 of 6 places to eat” line with dots shows the position. Tapping a restaurant card opens that restaurant's details over the stop's details; closing them returns to the results list. Tapping the charger row shows the charger with the same carousel (see [search experience](../search/search-experience.md) R20). A map pin does the same as the charger row. Map pins are covered in R8.
+Each restaurant occupies a vertical row with its name, match, walking time, food types, charger and driving metrics. Tap the restaurant for details or the charger for its map and vertical food list. See [search experience](../search/search-experience.md) R20.
 
 ### R6. Failure
 
@@ -34,11 +34,11 @@ If a food lookup fails, its chargers are not recommended unless a liked restaura
 
 ### R7. Each restaurant once
 
-The results list never shows the same restaurant as the lead of two results. Results keep their order; a result whose best restaurant already leads an earlier result is folded into it, and that result says how many more chargers are within a walk of the restaurant. Two results are the same restaurant when they have the same Apple Maps place ID, or, when either has none, the same name (ignoring case) within 50 m. Results without food, such as saved chargers, are never folded. Map pins still show every charger.
+List every distinct restaurant once, including secondary matches. Count additional chargers within walking distance on the same row. Two results are the same restaurant when they have the same Apple Maps place ID, or, when either has none, the same name (ignoring case) within 50 m. Results without food, such as saved chargers, are never folded. Map pins still show every charger.
 
-### R8. Numbered pins
+### R8. Restaurant counts
 
-Results are numbered from 1 in list order, and each result card shows its number. Every charger in the results has a map pin showing its result's number; a charger folded into another result shares that result's number. The pin's color shows the match: yellow for a saved place or chain, orange for other food, purple for a saved charger without food, green otherwise. The selected charger's pin is larger. Opening a charger, from its pin or its card, marks its pin as seen, drawn in a paler version of the same color. Seen marks last until the next search.
+Each pin and result badge shows its charger's restaurant count, capped at 9+. The pin's color shows the match: yellow for a saved place or chain, orange for other food, purple for a saved charger without food, green otherwise. The selected charger's pin is larger. Opening a charger, from its pin or its card, marks its pin as seen, drawn in a paler version of the same color. Seen marks last until the next search.
 
 ## Test cases
 
@@ -53,7 +53,7 @@ Results are numbered from 1 in list order, and each result card shows its number
 | TC7 | R6 | Unit | The food check fails for one candidate and succeeds with a match for another | Recommendations are built | Only the successful match is recommended, and the notice says the food check was incomplete |
 | TC8 | R7 | Unit | Three stops in order: A and B both lead with Outpost Pizza, C leads with Norwalk | The list is built | Two results: A with 1 more charger, then C |
 | TC9 | R7 | Unit | Two stops lead with “Subway” 2 km apart, neither with a place ID | The list is built | Both are listed |
-| TC10 | R8 | Unit | Results A (with folded charger A2), B, and C | Numbers are assigned | A and A2 are 1, B is 2, C is 3 |
+| TC10 | R8 | Unit | Chargers A and B share one of three restaurants each | Results are built | Five rows appear and both pins read 3 |
 | TC11 | R8 | Integration | Result 2's pin is tapped, then a new search runs | The map is shown after each | Pin 2 is pale after the tap, and no pin is pale after the new search |
 
 Do not add these as passing tests until a unit-test target exists.

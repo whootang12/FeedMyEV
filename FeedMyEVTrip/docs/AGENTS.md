@@ -32,6 +32,8 @@ Preferences for AI assistants working in this repository. Read this before makin
 
 ## Log
 
+- 2027-01-01: Each distinct restaurant gets its own vertical result. Remove horizontal restaurant browsing. More results appears at the bottom while checks remain and appends matches without moving existing rows.
+
 - 2026-12-31: Offer Show other chargers on nearby results as well as route maps.
 
 - 2026-12-24: Suggest places and contacts as either route field is edited. Keep the chosen postal address through swaps and use the custom start in driving directions.

@@ -46,11 +46,10 @@ struct RestaurantCountBadge: View {
     }
 }
 
-/// A result: its places to eat as swipeable cards, then the charger they're
-/// a walk from. Tapping a restaurant card opens that restaurant; tapping the
-/// charger opens the charger with its food.
+/// A single restaurant and the charger used for its walking estimate.
 struct RouteStopCard: View {
-    let stop: RouteStop
+    let result: RestaurantResult
+    private var stop: RouteStop { result.stop }
     let isSavedCharger: Bool
     let maximumWalkingMinutes: Int
     let onOpenFood: (StopFood) -> Void
@@ -74,12 +73,12 @@ struct RouteStopCard: View {
                 Spacer(minLength: 0)
             }
 
-            if stop.food.isEmpty {
+            if let food = result.food {
+                RestaurantCard(food: food, onOpen: onOpenFood)
+            } else {
                 Text("No matching food within a \(maximumWalkingMinutes)-minute walk")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-            } else {
-                FoodCarousel(foods: stop.food, onOpen: onOpenFood)
             }
 
             Button(action: onOpenCharger) {
@@ -97,8 +96,8 @@ struct RouteStopCard: View {
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
-                        if !stop.otherChargers.isEmpty {
-                            let count = stop.otherChargers.count
+                        if result.additionalChargers > 0 {
+                            let count = result.additionalChargers
                             Text("\(count) more \(count == 1 ? "charger" : "chargers") within a walk of this restaurant")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
@@ -143,17 +142,18 @@ struct RouteStopCard: View {
         item.name = name
         return StopFood(mapItem: item, walkingMeters: meters, match: match)
     }
+    let stop = RouteStop(
+        charger: charger,
+        placement: .route(arrivalMinutes: 94, arrivalMiles: 82, detourMinutes: 5.2),
+        food: [
+            food("Shake Shack", 320, .savedChain),
+            food("Chipotle", 150, .preferredType),
+            food("Panera Bread", 400, .preferredType),
+            food("Starbucks", 500, .preferredType),
+        ]
+    )
     return RouteStopCard(
-        stop: RouteStop(
-            charger: charger,
-            placement: .route(arrivalMinutes: 94, arrivalMiles: 82, detourMinutes: 5.2),
-            food: [
-                food("Shake Shack", 320, .savedChain),
-                food("Chipotle", 150, .preferredType),
-                food("Panera Bread", 400, .preferredType),
-                food("Starbucks", 500, .preferredType),
-            ]
-        ),
+        result: RestaurantResult(stop: stop, food: stop.bestFood),
         isSavedCharger: false,
         maximumWalkingMinutes: 15,
         onOpenFood: { _ in },

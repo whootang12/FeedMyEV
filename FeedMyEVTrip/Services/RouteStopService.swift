@@ -73,10 +73,6 @@ struct RouteStop: Identifiable {
     let placement: Placement
     /// Places to eat within the walking limit, best match first.
     let food: [StopFood]
-    /// Other result chargers whose best food is this stop's best food, for
-    /// the results list, which shows each restaurant once.
-    var otherChargers: [ChargerResult] = []
-
     var bestFood: StopFood? { food.first }
 
     var summary: String {
@@ -105,22 +101,6 @@ struct RouteStop: Identifiable {
     /// The same stop with only the food that passes `keep`.
     func keepingFood(where keep: (StopFood) -> Bool) -> RouteStop {
         RouteStop(charger: charger, placement: placement, food: food.filter(keep))
-    }
-
-    /// One card per restaurant for the results list. A stop whose best food
-    /// already leads an earlier stop is folded into that stop's
-    /// `otherChargers`. Stops without food are kept as they are. Order is kept.
-    static func onePerRestaurant(_ stops: [RouteStop]) -> [RouteStop] {
-        var cards: [RouteStop] = []
-        for stop in stops {
-            if let best = stop.bestFood,
-               let index = cards.firstIndex(where: { $0.bestFood?.isSamePlace(as: best) == true }) {
-                cards[index].otherChargers.append(stop.charger)
-            } else {
-                cards.append(stop)
-            }
-        }
-        return cards
     }
 
     /// Stops with the best-matching food first. Detour or distance breaks ties.
@@ -305,7 +285,11 @@ struct RouteStopResults {
     var uncheckedCount: Int { coverage.unchecked }
 
     var distinctFoodStopCount: Int {
-        RouteStop.onePerRestaurant(stops.filter { !$0.food.isEmpty }).count
+        var leads: [StopFood] = []
+        for food in stops.compactMap(\.bestFood) where !leads.contains(where: { $0.isSamePlace(as: food) }) {
+            leads.append(food)
+        }
+        return leads.count
     }
 
     var notice: String {
@@ -429,13 +413,78 @@ struct RouteGeometry {
     }
 }
 
+/// Feed identity belongs to the restaurant. A saved charger without food
+/// still gets its own row. Keep earlier rows and their charger when adding a batch.
+struct RestaurantResult: Identifiable {
+    let stop: RouteStop
+    let food: StopFood?
+    var additionalChargers = 0
+
+    var id: String {
+        guard let food else { return "charger:" + stop.id.uuidString }
+        return "food:" + (food.mapItem.identifier?.rawValue ?? food.id)
+    }
+
+    static func feed(_ stops: [RouteStop], keeping previous: [Self] = []) -> [Self] {
+        let byID = Dictionary(uniqueKeysWithValues: stops.map { ($0.id, $0) })
+        var rows: [Self] = []
+        var byName: [String: [Int]] = [:]
+        var byPlace: [String: Int] = [:]
+        var saved = Set<UUID>()
+        func add(_ stop: RouteStop, _ food: StopFood?) {
+            guard let food else {
+                if saved.insert(stop.id).inserted { rows.append(Self(stop: stop, food: nil)) }
+                return
+            }
+            let name = food.name.lowercased()
+            let placeID = food.mapItem.identifier?.rawValue
+            if let index = placeID.flatMap({ byPlace[$0] }) ?? byName[name]?.first(where: {
+                rows[$0].food?.isSamePlace(as: food) == true
+            }) {
+                if rows[index].stop.id != stop.id { rows[index].additionalChargers += 1 }
+                return
+            }
+            if let placeID { byPlace[placeID] = rows.count }
+            byName[name, default: []].append(rows.count)
+            rows.append(Self(stop: stop, food: food))
+        }
+        for row in previous {
+            guard let stop = byID[row.stop.id] else { continue }
+            if let food = row.food {
+                if let current = stop.food.first(where: { $0.isSamePlace(as: food) }) { add(stop, current) }
+            } else if stop.food.isEmpty { add(stop, nil) }
+        }
+        let byCost = stops.sorted { $0.cost < $1.cost }
+        for match in [StopFood.Match.savedPlace, .savedChain, .preferredType] {
+            for stop in byCost {
+                for food in stop.food where food.match == match { add(stop, food) }
+            }
+        }
+        for stop in stops where stop.food.isEmpty { add(stop, nil) }
+        return rows
+    }
+}
+
 /// Food-first results for an area the person searched, rather than a drive.
 struct NearbyStopResults {
     var stops: [RouteStop]
     var otherChargers: [RouteCharger]
-    let notice: String?
+    let taste: FoodTaste
+    var pending: [RouteCharger]
+    let notes: [String]
+    var notice: String {
+        let excluded = otherChargers.filter { !$0.needsCheck }.count
+        let counts = "\(pending.count) \(pending.count == 1 ? "charger" : "chargers") left to check · \(excluded) without matching food."
+        return ([counts] + notes).joined(separator: " ")
+    }
 
     mutating func applyFood(_ food: [StopFood], to id: UUID) {
+        pending.removeAll { $0.id == id }
+        if let index = stops.firstIndex(where: { $0.id == id }) {
+            let stop = stops[index]
+            stops[index] = RouteStop(charger: stop.charger, placement: stop.placement, food: food)
+            return
+        }
         guard let index = otherChargers.firstIndex(where: { $0.id == id }) else { return }
         if food.isEmpty {
             otherChargers[index].status = .noFood
@@ -644,7 +693,7 @@ final class RouteStopService: ObservableObject {
             ? (stops: [RouteStop](), failures: 0, throttled: true)
             : try await checkDriving(&candidates, saved: &saved, context: context)
         if foodIncomplete { notes.append("Some food checks didn’t finish, so results may be incomplete.") }
-        if checked.throttled { notes.append("Apple Maps is limiting requests. Results so far are kept; check more chargers later.") }
+        if checked.throttled { notes.append("Apple Maps is limiting requests. Try More results later.") }
         if checked.failures > 0 { notes.append("Some driving estimates were unavailable; results may be incomplete.") }
         notes.append("Charger data: AFDC. U.S. public DC-fast stations; not live availability.")
         if let warning = AFDCChargerProvider.shared.warning { notes.append(warning) }
@@ -675,7 +724,7 @@ final class RouteStopService: ObservableObject {
         updated.otherChargers = candidates.map(\.routeCharger)
         updated.automaticChecksPaused = check.incomplete || checked.failures > 0 || checked.throttled
         if checked.throttled {
-            let note = "Apple Maps is limiting requests. Results so far are kept; check more chargers later."
+            let note = "Apple Maps is limiting requests. Try More results later."
             if !updated.notes.contains(note) { updated.notes.append(note) }
         }
         if check.incomplete || checked.failures > 0,
@@ -926,16 +975,8 @@ final class RouteStopService: ObservableObject {
             progressSuffix: "near \(areaName)"
         )
 
-        let check = try await checkFood(for: &candidates, taste: taste, requestsPaused: chainCheck.throttled)
-        let foodIncomplete = chainCheck.incomplete || check.incomplete
-        if check.totalSpots > check.checkedSpots {
-            notices.append("Food was checked near the \(check.checkedSpots) charging spots closest to the center of the search; \(check.totalSpots - check.checkedSpots) more weren’t checked. Zoom in or move the map and search again to check others.")
-        }
-        let withoutFood = candidates.filter { $0.foodChecked && $0.food.isEmpty && !$0.isSaved }.count
-        if withoutFood > 0 {
-            notices.append(withoutFoodNotice(count: withoutFood, walk: walk))
-        }
-        if foodIncomplete { notices.append("Some food checks didn’t finish, so results may be incomplete.") }
+        _ = try await checkFood(for: &candidates, taste: taste, requestsPaused: chainCheck.throttled)
+        if chainCheck.incomplete { notices.append("Some saved chain searches didn’t finish.") }
         notices.append("Charger data: AFDC. U.S. public DC-fast stations; not live availability.")
         if let warning = AFDCChargerProvider.shared.warning { notices.append(warning) }
 
@@ -943,7 +984,22 @@ final class RouteStopService: ObservableObject {
             .filter { !$0.food.isEmpty || $0.isSaved }
             .map { RouteStop(charger: $0.charger, placement: .nearby(meters: $0.offset), food: $0.food) }
         let others = candidates.filter { $0.food.isEmpty && !$0.isSaved }.map(\.routeCharger)
-        return NearbyStopResults(stops: RouteStop.ranked(stops), otherChargers: others, notice: notices.joined(separator: " "))
+        let pending = candidates.filter { !$0.foodChecked }.map { candidate in
+            RouteCharger(charger: candidate.charger, offset: candidate.offset, status: .foodNotChecked,
+                         anchorFood: candidate.anchorFood)
+        }
+        return NearbyStopResults(stops: RouteStop.ranked(stops), otherChargers: others,
+                                 taste: taste, pending: pending, notes: notices)
+    }
+
+    /// Return only completed checks so a concurrent map selection is never overwritten.
+    func checkMore(_ results: NearbyStopResults) async throws -> [UUID: [StopFood]] {
+        var candidates = results.pending.map(Candidate.init)
+        let check = try await checkFood(for: &candidates, taste: results.taste)
+        try Task.checkCancellation()
+        let completed = candidates.filter(\.foodChecked)
+        if completed.isEmpty && check.throttled { throw MapSearchFailure.throttled }
+        return Dictionary(uniqueKeysWithValues: completed.map { ($0.charger.id, $0.food) })
     }
 
     // MARK: - Food checks shared by route and nearby searches
@@ -1080,11 +1136,6 @@ final class RouteStopService: ObservableObject {
             )
         }
         return check
-    }
-
-    private func withoutFoodNotice(count: Int, walk: CLLocationDistance) -> String {
-        let minutes = Int((walk / FoodPreferenceKeys.walkingMetersPerMinute).rounded())
-        return "\(count) \(count == 1 ? "charger has" : "chargers have") no matching food within a \(minutes)-minute walk and \(count == 1 ? "isn’t" : "aren’t") shown."
     }
 
     private static func region(_ region: MKCoordinateRegion, contains coordinate: CLLocationCoordinate2D) -> Bool {
