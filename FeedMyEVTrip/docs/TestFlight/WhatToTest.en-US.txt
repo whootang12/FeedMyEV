@@ -1,6 +1,7 @@
-Show other chargers in nearby searches
+Home, frequent destinations and hidden locations
 
-- Search an area with several fast chargers. Turn on Show other chargers above the location button to reveal gray pins. Your charging preferences still apply.
-- Tap a gray bolt to see a charger without matching food. Tap a question mark to check for places to eat.
-- If a check finds a match, close the details and turn the toggle off. The new result should stay on the map with its restaurant count.
-- Search a different area and confirm gray pins start hidden again.
+- Tap Home in place search. Choose a contact’s address or search for a place, save it, then tap Home to verify the destination.
+- Use + to add Work. Relaunch the app and try editing or removing a shortcut from its three-dot menu.
+- In nearby and route results, use the three-dot menu to hide one restaurant. Check that other branches remain and More results doesn’t bring it back.
+- Hide a charger and turn on Show other chargers. Confirm its pin stays hidden.
+- In Preferences → Hidden Locations, tap Show and repeat the search to confirm the location can appear again.

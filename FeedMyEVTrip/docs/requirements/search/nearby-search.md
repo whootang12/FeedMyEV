@@ -34,11 +34,11 @@ Offer the toggle above the location button when compatible non-result chargers e
 
 ### R8. Food lookups
 
-Before food lookups, the search looks for saved restaurant locations in the region and searches by name for up to 4 saved chains, newest first, with the region widened by one walk. Chargers within 150 m of each other share one food lookup. A search makes at most 16 food lookups to Apple Maps; spots in the one-day lookup cache don't count. Spots with a liked restaurant or a saved charger go first, then those closest to the center of the region, with the [charger food index](charger-food-index.md) skipping known dead spots and moving spots with only unwanted food last. The notice says how many spots weren't checked and suggests zooming in or moving the map, and says how many chargers were left out for having no matching food.
+Before food lookups, the search looks for saved restaurant locations in the region and searches by name for up to 4 saved chains, newest first, with the region widened by one walk. Chargers within 150 m of each other share one food lookup. Each batch makes at most 16 food lookups to Apple Maps; spots in the one-day lookup cache don't count. Spots with a liked restaurant or a saved charger go first, then those closest to the center of the region, with the [charger food index](charger-food-index.md) skipping known dead spots and moving spots with only unwanted food last. The footer counts pending chargers and those without matching food. A completed lookup with no places clears the pending check. A failed request stays available for retry.
 
 ### R9. Results
 
-Results are ordered by their best food match (saved place, then saved chain, then other food), then by distance from the center of the region. Each result leads with its best restaurant, its match, and walking time, then distance, other food, and the charger. Each map pin shows how many matching places to eat are within a walk of its charger. Tapping a result opens that restaurant over the stop's details.
+Results are ordered by their best food match (saved place, then saved chain, then other food), then by distance from the center of the region. Each distinct restaurant gets its own vertical row with walking time, distance and charger. More results appears at the bottom while checks remain. Each tap checks up to 16 more uncached spots and appends new restaurants without moving existing rows. Each map pin shows how many matching places to eat are within a walk of its charger. Tapping a result opens that restaurant over the stop's details.
 
 ### R6. Search this area
 
@@ -67,6 +67,7 @@ Cancelling an in-progress nearby search leaves the previous results in place and
 | TC13 | R10 | Integration | No food results, one compatible charger and one excluded charger | Toggle on and open the gray bolt | Only the compatible charger appears and its details open |
 | TC14 | R10 | Integration | An unchecked charger has matching food | Open its gray pin, close details and toggle off | It stays as a result without a duplicate pin |
 | TC15 | R10 | Integration | Other chargers are visible | Search a new area | Gray pins start hidden and the toggle appears only if needed |
+| TC16 | R9 | Integration | Unchecked chargers remain | Tap More results at the bottom | The last visible row stays in place, new restaurants follow it, and the button disappears when checks finish |
 
 ## Later unit-test notes
 

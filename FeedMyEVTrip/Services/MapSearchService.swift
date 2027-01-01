@@ -187,7 +187,13 @@ final class MapSearchService: ObservableObject {
 
         let request = MKLocalPointsOfInterestRequest(center: coordinate, radius: radius)
         request.pointOfInterestFilter = MKPointOfInterestFilter(including: Self.foodCategories)
-        let response = try await execute(pointsOfInterestRequest: request)
+        let response: MKLocalSearch.Response
+        do {
+            response = try await executeSearch(preserveEmptyResult: true) { MKLocalSearch(request: request) }
+        } catch let error as MKError where error.code == .placemarkNotFound {
+            // An empty POI search completes the batch. Network failures remain retryable.
+            return []
+        }
         let places = response.mapItems.map(CachedPlace.init)
         if !places.isEmpty {
             store(key: key, kind: "food", region: nil, places: places)
@@ -237,13 +243,8 @@ final class MapSearchService: ObservableObject {
         try await executeSearch { MKLocalSearch(request: request) }
     }
 
-    private func execute(
-        pointsOfInterestRequest request: MKLocalPointsOfInterestRequest
-    ) async throws -> MKLocalSearch.Response {
-        try await executeSearch { MKLocalSearch(request: request) }
-    }
-
     private func executeSearch(
+        preserveEmptyResult: Bool = false,
         makeSearch: () -> MKLocalSearch
     ) async throws -> MKLocalSearch.Response {
         for attempt in 0...2 {
@@ -260,6 +261,7 @@ final class MapSearchService: ObservableObject {
                 if activeSearch === search { activeSearch = nil }
                 if error is CancellationError { throw error }
 
+                if preserveEmptyResult, (error as? MKError)?.code == .placemarkNotFound { throw error }
                 let mappedError = mapError(error)
                 guard mappedError == .throttled, attempt < 2 else {
                     throw mappedError

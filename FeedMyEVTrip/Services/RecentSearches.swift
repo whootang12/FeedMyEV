@@ -22,6 +22,7 @@ final class RecentSearches: ObservableObject {
         self.defaults = defaults
         entries = defaults.data(forKey: Self.storageKey)
             .flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
+        entries.removeAll { $0.title == "Home" && $0.subtitle == "Saved location" && $0.query == "Home, Saved location" }
     }
 
     var suggestions: [LocationSearchSuggestion] {
@@ -36,7 +37,10 @@ final class RecentSearches: ObservableObject {
         guard !query.isEmpty else { return }
         // Event rows lead with their date, which doesn't belong in a recent.
         let subtitle = suggestion.kind == .event ? query : suggestion.subtitle
-        let entry = Entry(title: suggestion.title, subtitle: subtitle, query: query)
+        // A shortcut can move. Keep the visited address without a stale Home or Work label.
+        let entry = suggestion.kind == .shortcut
+            ? Entry(title: query, subtitle: "", query: query)
+            : Entry(title: suggestion.title, subtitle: subtitle, query: query)
         entries.removeAll { $0.query.caseInsensitiveCompare(query) == .orderedSame && $0.title == entry.title }
         entries.insert(entry, at: 0)
         if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }

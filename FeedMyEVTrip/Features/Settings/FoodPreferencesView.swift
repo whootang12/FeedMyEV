@@ -28,6 +28,7 @@ struct FoodPreferencesView: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink("Hidden Locations") { HiddenLocationsView() }
                     NavigationLink("Charger Data") { ChargerDataView() }
                 }
                 Section {
@@ -93,7 +94,7 @@ struct FoodPreferencesView: View {
                 } header: {
                     Text("Food types")
                 } footer: {
-                    Text("Apple Maps doesn’t label fast food, so most types are recognized by name. Sit-down is everything else. Chains and places you saved are always included. At least one type must stay on.")
+                    Text("Apple Maps doesn’t label fast food, so most types are recognized by name. Sit-down is everything else. Saved places and chains override food types unless you hide a location. At least one type must stay on.")
                 }
             }
             .navigationTitle("Preferences")

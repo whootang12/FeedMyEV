@@ -17,7 +17,7 @@ struct ChargerResult: Identifiable {
     var teslaAccess: TeslaAccess { TeslaAccess.classify(network: networkName, notes: accessNotes) }
 
     var matchesChargerPreferences: Bool {
-        teslaAccess.allows() && ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType, stationName: mapItem.name ?? "")
+        !HiddenLocations.shared.contains(self) && teslaAccess.allows() && ChargerConnector.allows(connectorCodes) && DealershipFilter.allows(facilityType, stationName: mapItem.name ?? "")
     }
 
     init(mapItem: MKMapItem, placeIdentifier: String? = nil, afdcStationID: Int? = nil, metadataSummary: String? = nil, connectorCodes: Set<String> = [], facilityType: String? = nil, networkName: String? = nil, accessNotes: String? = nil) {
